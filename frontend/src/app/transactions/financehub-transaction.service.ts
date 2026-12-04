@@ -83,6 +83,7 @@ export interface TransactionFilters {
   needsReview?: boolean;
   fromDate?: string;
   toDate?: string;
+  importRunId?: string;
 }
 
 @Injectable({ providedIn: 'root' })
