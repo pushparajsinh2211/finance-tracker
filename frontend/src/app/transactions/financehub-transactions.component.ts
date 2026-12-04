@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CategoryService } from '../categories/category.service';
 import { CategorySelectComponent } from '../ui/category-select/category-select.component';
 import { DatePickerComponent } from '../ui/date-picker/date-picker.component';
@@ -53,13 +53,21 @@ export class FinanceHubTransactionsComponent implements OnInit {
   importsLoading = true;
   error = '';
   success = '';
+  activeImportRunId = '';
 
   constructor(
     private readonly financeHub: FinanceHubTransactionService,
-    private readonly categoryService: CategoryService
+    private readonly categoryService: CategoryService,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router
   ) {}
 
   ngOnInit(): void {
+    this.activeImportRunId = this.route.snapshot.queryParamMap.get('importRunId') ?? '';
+    if (this.route.snapshot.queryParamMap.get('needsReview') === 'true') {
+      this.filters.reviewState = 'true';
+    }
+
     this.categoryService.getCategories().subscribe({
       next: categories => this.categories = categories,
       error: () => this.error = 'Categories could not be loaded.'
@@ -85,7 +93,8 @@ export class FinanceHubTransactionsComponent implements OnInit {
       direction: this.filters.direction || undefined,
       needsReview: this.filters.reviewState === '' ? undefined : this.filters.reviewState === 'true',
       fromDate: this.filters.fromDate || undefined,
-      toDate: this.filters.toDate || undefined
+      toDate: this.filters.toDate || undefined,
+      importRunId: this.activeImportRunId || undefined
     };
 
     this.financeHub.getTransactions(request).subscribe({
@@ -134,18 +143,49 @@ export class FinanceHubTransactionsComponent implements OnInit {
       transaction.draftNeedsReview ?? false
     ).subscribe({
       next: updated => {
+        const previousNeedsReview = transaction.needsReview;
         Object.assign(transaction, updated);
         transaction.draftCategoryId = transaction.categoryId ?? '';
         transaction.draftNeedsReview = transaction.needsReview;
         transaction.saving = false;
+
+        if (previousNeedsReview !== transaction.needsReview) {
+          this.reviewCount = Math.max(
+            0,
+            this.reviewCount + (transaction.needsReview ? 1 : -1)
+          );
+        }
+
+        const reviewFilter = this.filters.reviewState;
+        const noLongerMatches =
+          (reviewFilter === 'true' && !transaction.needsReview) ||
+          (reviewFilter === 'false' && transaction.needsReview);
+        if (noLongerMatches) {
+          this.transactions = this.transactions.filter(item => item.id !== transaction.id);
+          this.totalCount = Math.max(0, this.totalCount - 1);
+          this.totalPages = this.totalCount === 0
+            ? 0
+            : Math.ceil(this.totalCount / this.pageSize);
+        }
+
         this.success = 'Transaction review saved.';
-        this.loadTransactions();
       },
       error: error => {
         transaction.saving = false;
         this.error = error.error?.message ?? 'The review could not be saved.';
       }
     });
+  }
+
+  clearImportScope(): void {
+    this.activeImportRunId = '';
+    this.filters.reviewState = '';
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { importRunId: null, needsReview: null },
+      queryParamsHandling: 'merge'
+    });
+    this.loadTransactions(true);
   }
 
   resetFilters(): void {
