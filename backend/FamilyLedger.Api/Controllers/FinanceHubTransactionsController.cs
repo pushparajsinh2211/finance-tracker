@@ -33,6 +33,7 @@ public sealed class FinanceHubTransactionsController : ControllerBase
         [FromQuery] bool? needsReview = null,
         [FromQuery] DateOnly? fromDate = null,
         [FromQuery] DateOnly? toDate = null,
+        [FromQuery] Guid? importRunId = null,
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || pageSize is < 1 or > 100)
@@ -55,7 +56,8 @@ public sealed class FinanceHubTransactionsController : ControllerBase
             p_direction = Normalize(direction)?.ToLowerInvariant(),
             p_needs_review = needsReview,
             p_from_date = fromDate,
-            p_to_date = toDate
+            p_to_date = toDate,
+            p_import_run_id = importRunId
         };
 
         return await SendRpcAsync("list_financehub_transactions", payload, cancellationToken);
