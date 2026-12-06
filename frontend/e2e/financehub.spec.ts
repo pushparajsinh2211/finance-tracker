@@ -496,7 +496,7 @@ test('statement import opens a scoped review queue without reloading after save'
   expect(transactionRequests[0]).toContain(`importRunId=${importId}`);
   expect(transactionRequests[0]).toContain('needsReview=true');
 
-  await page.getByText('Needs review', { exact: true }).click();
+  await page.locator('input[type="checkbox"][name^="review-"]').uncheck();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Transaction review saved.')).toBeVisible();
   await expect(page.getByText('Synthetic grocery')).toBeHidden();
