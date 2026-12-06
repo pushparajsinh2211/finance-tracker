@@ -182,7 +182,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, extensions
-AS $
+AS $$
 DECLARE
     current_user_id UUID := auth.uid();
     current_family_id UUID;
@@ -498,7 +498,7 @@ BEGIN
         'reviewCount', review_count_value
     );
 END
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.list_financehub_transactions(
     p_page INTEGER DEFAULT 1,
