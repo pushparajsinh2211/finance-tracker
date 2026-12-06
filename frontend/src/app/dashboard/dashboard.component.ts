@@ -136,6 +136,12 @@ export class DashboardComponent implements OnInit {
     this.showExpenseForm = true;
   }
 
+  openReviewQueue(): void {
+    void this.router.navigate(['/transactions'], {
+      queryParams: { needsReview: 'true' }
+    });
+  }
+
   openEditForm(expense: UnifiedLedgerEntry): void {
     if (expense.source === 'imported') {
       void this.router.navigate(['/transactions'], {
