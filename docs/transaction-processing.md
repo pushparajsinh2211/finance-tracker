@@ -15,6 +15,12 @@
 11. Update import counts/cursor and surface low-confidence items for review.
 12. Reconcile later provider updates, reversals and deletions without erasing history.
 
+## Post-import review
+
+A successful statement commit already persists every non-duplicate row in the canonical FinanceHub ledger. The category/review controls edit review metadata; they do not save the transaction a second time.
+
+The client opens the transaction ledger with the returned import-run identifier so users initially see only the rows from that statement. The database applies this scope through the owned raw-transaction lineage. Clearing the scope returns to the complete ledger. Review updates are applied optimistically so a filtered row can leave the review queue without reloading the entire page.
+
 ## Idempotency
 
 The database enforces uniqueness for provider/external references and raw checksums within a connection. Every webhook delivery and scheduled poll must supply or derive an idempotency key. Retrying a failed import resumes from its recorded cursor; it does not create a parallel ledger.
