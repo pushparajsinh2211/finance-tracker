@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
 
 interface FinanceHubSource {
@@ -98,7 +98,10 @@ export class ConnectionsComponent implements OnInit {
   confirmReconciliationMismatch = false;
   deletingRetainedFile = false;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(
+    private readonly http: HttpClient,
+    private readonly router: Router
+  ) {}
 
   ngOnInit(): void {
     this.http.get<FinanceHubSource[]>(environment.apiUrl + '/api/financehub/sources').subscribe({
@@ -204,6 +207,15 @@ export class ConnectionsComponent implements OnInit {
         this.importResult = result;
         this.committing = false;
         this.password = '';
+
+        if (!result.retention.retained) {
+          void this.router.navigate(['/transactions'], {
+            queryParams: {
+              importRunId: result.importId,
+              needsReview: result.reviewCount > 0 ? 'true' : null
+            }
+          });
+        }
       },
       error: error => {
         this.importError = this.readError(error);
