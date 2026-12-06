@@ -315,3 +315,196 @@ test('read notifications use the full notification panel width', async ({ page }
   );
   expect(contentWidth).toBeGreaterThan(250);
 });
+
+
+test('statement import opens a scoped review queue without reloading after save', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }],
+    categories: [{ id: 'category-food', name: 'Food', color: '#22c55e', isArchived: false }]
+  });
+  await authenticate(page);
+  await mockApi(page, state);
+
+  const importId = '55000000-0000-0000-0000-000000000001';
+  const transactionId = '65000000-0000-0000-0000-000000000001';
+  const transactionRequests: string[] = [];
+
+  await page.route(`${API_BASE}/financehub/**`, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+
+    if (method === 'GET' && path === '/api/financehub/sources') {
+      await json(route, 200, [{
+        id: 'bank',
+        name: 'Bank accounts',
+        description: 'Import a statement.',
+        availability: 'import_available',
+        automatic: false,
+        capabilities: ['CSV and PDF']
+      }]);
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/financehub/imports/preview') {
+      await json(route, 200, {
+        parser: 'generic-csv',
+        parserVersion: '2.5.0',
+        fileType: 'csv',
+        fileChecksum: 'synthetic-checksum',
+        transactionCount: 1,
+        reviewCount: 1,
+        errors: [],
+        transactions: [{
+          occurredAt: '2026-12-01T04:30:00Z',
+          amount: 245.5,
+          direction: 'debit',
+          narration: 'Synthetic grocery',
+          paymentRail: 'UPI',
+          transactionType: 'purchase',
+          needsReview: true
+        }],
+        reconciliation: {
+          totalDebits: 245.5,
+          totalCredits: 0,
+          status: 'unavailable',
+          message: 'Synthetic preview.'
+        },
+        usedOcr: false
+      });
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/financehub/imports/commit') {
+      await json(route, 200, {
+        importId,
+        accountId: '75000000-0000-0000-0000-000000000001',
+        status: 'completed',
+        alreadyImported: false,
+        receivedCount: 1,
+        importedCount: 1,
+        duplicateCount: 0,
+        reviewCount: 1,
+        reconciliation: {
+          totalDebits: 245.5,
+          totalCredits: 0,
+          status: 'unavailable',
+          message: 'Synthetic import.'
+        },
+        retention: {
+          retained: false,
+          message: 'The original statement was not retained.'
+        }
+      });
+      return;
+    }
+
+    if (method === 'GET' && path === '/api/financehub/transactions') {
+      transactionRequests.push(url.search);
+      const scoped = url.searchParams.get('importRunId') === importId;
+      const reviewOnly = url.searchParams.get('needsReview') === 'true';
+      await json(route, 200, {
+        items: scoped && reviewOnly ? [{
+          id: transactionId,
+          occurredAt: '2026-12-01T04:30:00Z',
+          accountId: '75000000-0000-0000-0000-000000000001',
+          accountName: 'Test bank',
+          sourceType: 'bank',
+          maskedIdentifier: 'xxxx1234',
+          narration: 'Synthetic grocery',
+          amount: 245.5,
+          currency: 'INR',
+          direction: 'debit',
+          transactionType: 'purchase',
+          status: 'posted',
+          paymentRail: 'UPI',
+          needsReview: true,
+          importRunId: importId
+        }] : [],
+        page: 1,
+        pageSize: 25,
+        totalCount: scoped && reviewOnly ? 1 : 0,
+        totalPages: scoped && reviewOnly ? 1 : 0,
+        reviewCount: scoped ? 1 : 0,
+        accounts: [{
+          id: '75000000-0000-0000-0000-000000000001',
+          name: 'Test bank',
+          sourceType: 'bank',
+          maskedIdentifier: 'xxxx1234'
+        }],
+        paymentRails: ['UPI']
+      });
+      return;
+    }
+
+    if (method === 'GET' && path === '/api/financehub/imports') {
+      await json(route, 200, {
+        items: [{
+          id: importId,
+          sourceKind: 'csv',
+          sourceType: 'bank',
+          accountName: 'Test bank',
+          status: 'completed',
+          receivedCount: 1,
+          importedCount: 1,
+          duplicateCount: 0,
+          reviewCount: 1,
+          createdAt: '2026-12-01T04:31:00Z'
+        }],
+        page: 1,
+        pageSize: 10,
+        totalCount: 1,
+        totalPages: 1
+      });
+      return;
+    }
+
+    if (method === 'PATCH' && path === `/api/financehub/transactions/${transactionId}/review`) {
+      await json(route, 200, {
+        id: transactionId,
+        categoryId: 'category-food',
+        categoryName: 'Food',
+        categoryColor: '#22c55e',
+        categorySource: 'user',
+        needsReview: false,
+        updatedAt: '2026-12-01T04:32:00Z'
+      });
+      return;
+    }
+
+    await json(route, 404, { message: `Unhandled FinanceHub request: ${method} ${path}` });
+  });
+
+  await page.goto('/connections');
+  await page.locator('input[placeholder="Primary bank account"]').fill('Test bank');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'synthetic.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Date,Narration,Debit,Credit\\n01/12/2026,Synthetic grocery,245.50,')
+  });
+  await page.getByRole('button', { name: 'Preview statement' }).click();
+  await expect(page.getByText('1 transactions found')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+
+  await expect(page).toHaveURL(new RegExp(
+    `/transactions\\?importRunId=${importId}&needsReview=true$`
+  ));
+  await expect(page.getByText('These transactions are already saved.')).toBeVisible();
+  await expect(page.getByText('Synthetic grocery')).toBeVisible();
+  expect(transactionRequests).toHaveLength(1);
+  expect(transactionRequests[0]).toContain(`importRunId=${importId}`);
+  expect(transactionRequests[0]).toContain('needsReview=true');
+
+  const importedRow = page.locator('tr').filter({ hasText: 'Synthetic grocery' });
+  await importedRow.locator('input[type="checkbox"]').uncheck();
+  await importedRow.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Transaction review saved.')).toBeVisible();
+  await expect(importedRow).toBeHidden();
+  expect(transactionRequests).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'Show all transactions' }).click();
+  await expect.poll(() => transactionRequests.length).toBe(2);
+  expect(transactionRequests[1]).not.toContain('importRunId');
+  expect(transactionRequests[1]).not.toContain('needsReview');
+});

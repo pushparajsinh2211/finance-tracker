@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(8);
+SELECT plan(10);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -71,12 +71,50 @@ SELECT lives_ok(
     'a transaction is available for review'
 );
 
+SELECT lives_ok(
+    $test$SELECT public.import_financehub_statement(
+        'bank',
+        'csv',
+        'Review Bank',
+        'xxxx5678',
+        repeat('e', 64),
+        '[{
+          "occurredAt": "2026-10-16T04:30:00Z",
+          "amount": 250.00,
+          "direction": "debit",
+          "narration": "Second import purchase",
+          "externalReference": "REVIEW-002",
+          "paymentRail": "CARD",
+          "transactionType": "purchase",
+          "needsReview": false,
+          "occurrenceIndex": 1
+        }]'::jsonb
+    )$test$,
+    'a second import is available for scope verification'
+);
+
 SELECT is(
     (
         public.list_financehub_transactions() ->> 'totalCount'
     )::integer,
+    2,
+    'the owner can list transactions from both imports'
+);
+
+SELECT is(
+    (
+        public.list_financehub_transactions(
+            p_import_run_id => (
+                SELECT raw_row.import_run_id
+                FROM public.financehub_transactions transaction_row
+                JOIN public.raw_transactions raw_row
+                  ON raw_row.id = transaction_row.raw_transaction_id
+                WHERE transaction_row.narration = 'UPI bus ticket'
+            )
+        ) ->> 'totalCount'
+    )::integer,
     1,
-    'the owner can list the imported transaction'
+    'the owner can scope the ledger to one import run'
 );
 
 SELECT lives_ok(

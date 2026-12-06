@@ -189,7 +189,15 @@
       <strong>{{ importResult.alreadyImported ? 'This file was already imported.' : 'Import complete.' }}</strong>
       {{ importResult.importedCount }} added, {{ importResult.duplicateCount }} duplicates skipped,
       {{ importResult.reviewCount }} flagged for review.
-      <a routerLink="/transactions">Review imported transactions</a>
+      <strong>All imported transactions are already saved.</strong>
+      <a
+        routerLink="/transactions"
+        [queryParams]="{
+          importRunId: importResult.importId,
+          needsReview: importResult.reviewCount > 0 ? 'true' : null
+        }">
+        Review this import
+      </a>
       <div class="retention-result" *ngIf="importResult.retention.retained">
         <span>
           Original retained privately until {{ importResult.retention.deleteAfter | date:'mediumDate' }}.
