@@ -33,6 +33,12 @@ Transactions explicitly classified as transfers are excluded. Transactions parti
 
 Imported rows retain their canonical transaction and raw-import lineage. Dashboard users can open those rows in the audited review queue, while manual rows continue to use the expense editor. Imported account data remains owner-scoped; this read model does not expand financial-data visibility to other family members.
 
+## Categorization rules
+
+Users can create deterministic rules for merchant, narration, UPI handle, exact amount or owned account. A preview shows matching existing rows and explicitly identifies manual category choices that will be preserved. Enabled rules are evaluated in priority and creation order before each new canonical transaction is inserted.
+
+Each rule-applied category stores the rule identifier and a human-readable explanation. Applying a rule to existing rows creates transaction audit records and never overwrites a category whose source is `user`. Disabling a rule stops future application; deleting it keeps existing categories and their stored explanation.
+
 ## Idempotency
 
 The database enforces uniqueness for provider/external references and raw checksums within a connection. Every webhook delivery and scheduled poll must supply or derive an idempotency key. Retrying a failed import resumes from its recorded cursor; it does not create a parallel ledger.

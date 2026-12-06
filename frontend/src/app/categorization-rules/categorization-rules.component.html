@@ -1,0 +1,115 @@
+<section class="rules-page container">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Transaction intelligence</p>
+      <h1>Categorization rules</h1>
+      <p>Create transparent rules for future imports and preview their effect before saving.</p>
+    </div>
+  </header>
+
+  <p *ngIf="error" class="alert-error" role="alert">{{ error }}</p>
+  <p *ngIf="success" class="alert-success" role="status">{{ success }}</p>
+
+  <div class="rules-layout">
+    <section class="card rule-builder" aria-labelledby="rule-builder-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">New rule</p><h2 id="rule-builder-title">Describe the match</h2></div>
+        <span>Deterministic · user controlled</span>
+      </div>
+
+      <div class="builder-grid">
+        <label>Rule name
+          <input class="form-control" [(ngModel)]="name" maxlength="80" placeholder="Groceries from favourite store">
+        </label>
+        <label>Match field
+          <select class="form-control" [(ngModel)]="field" (ngModelChange)="fieldChanged()">
+            <option value="merchant">Merchant</option>
+            <option value="narration">Narration</option>
+            <option value="upi_handle">UPI handle</option>
+            <option value="amount">Exact amount</option>
+            <option value="account">Account</option>
+          </select>
+        </label>
+        <label *ngIf="field !== 'amount' && field !== 'account'">Operator
+          <select class="form-control" [(ngModel)]="operator">
+            <option value="contains">Contains</option>
+            <option value="equals">Equals</option>
+          </select>
+        </label>
+        <label *ngIf="field !== 'account'">{{ field === 'amount' ? 'Amount' : 'Match value' }}
+          <input class="form-control" [(ngModel)]="value" maxlength="120"
+            [type]="field === 'amount' ? 'number' : 'text'"
+            [placeholder]="field === 'upi_handle' ? 'merchant@upi' : field === 'amount' ? '499.00' : 'Enter text'">
+        </label>
+        <label *ngIf="field === 'account'">Account
+          <select class="form-control" [(ngModel)]="value">
+            <option value="">Choose account</option>
+            <option *ngFor="let account of accounts" [value]="account.id">
+              {{ account.name }} {{ account.maskedIdentifier || '' }}
+            </option>
+          </select>
+        </label>
+        <label>Assign category
+          <app-category-select
+            inputId="rule-category"
+            [(ngModel)]="categoryId"
+            [options]="categories"
+            [allowClear]="false"
+            placeholder="Choose category"
+            ariaLabel="Rule category">
+          </app-category-select>
+        </label>
+      </div>
+
+      <label class="apply-existing">
+        <input type="checkbox" [(ngModel)]="applyExisting">
+        Apply to matching existing transactions, while preserving manual category choices
+      </label>
+
+      <div class="builder-actions">
+        <button type="button" class="btn btn-secondary" [disabled]="previewing" (click)="previewRule()">
+          {{ previewing ? 'Checking…' : 'Preview matches' }}
+        </button>
+        <button type="button" class="btn btn-primary" [disabled]="saving" (click)="createRule()">
+          {{ saving ? 'Saving…' : 'Create rule' }}
+        </button>
+      </div>
+
+      <section *ngIf="preview" class="preview-panel" aria-live="polite">
+        <div class="preview-summary">
+          <strong>{{ preview.totalCount }} matches</strong>
+          <span>{{ preview.eligibleCount }} can be updated · manual choices are protected</span>
+        </div>
+        <div *ngIf="preview.items.length" class="preview-list">
+          <article *ngFor="let item of preview.items">
+            <div><strong>{{ item.description }}</strong><small>{{ item.accountName }} · {{ item.occurredAt | date:'mediumDate' }}</small></div>
+            <div class="preview-amount">{{ item.direction === 'debit' ? '−' : '+' }}{{ item.amount | currency:item.currency }}</div>
+            <span [class.protected]="!item.willUpdate">{{ item.willUpdate ? 'Will update' : 'Manual category kept' }}</span>
+          </article>
+        </div>
+        <p *ngIf="!preview.items.length" class="empty-state">No existing transactions match. The rule can still categorize future imports.</p>
+      </section>
+    </section>
+
+    <section class="card saved-rules" aria-labelledby="saved-rules-title">
+      <div class="section-heading"><div><p class="eyebrow">Your rules</p><h2 id="saved-rules-title">Saved automation</h2></div></div>
+      <p *ngIf="loading" class="empty-state">Loading rules…</p>
+      <p *ngIf="!loading && !rules.length" class="empty-state">No categorization rules yet.</p>
+      <article *ngFor="let rule of rules" class="rule-card" [class.disabled]="!rule.enabled">
+        <div class="rule-main">
+          <span class="rule-color" [style.background]="rule.categoryColor"></span>
+          <div><strong>{{ rule.name }}</strong><p>{{ matchLabel(rule) }}</p><small>Assign {{ rule.categoryName }}</small></div>
+        </div>
+        <div class="rule-stats">
+          <span><strong>{{ rule.matchedCount }}</strong> matches</span>
+          <span><strong>{{ rule.appliedCount }}</strong> applied</span>
+        </div>
+        <div class="rule-actions">
+          <label class="switch"><input type="checkbox" [checked]="rule.enabled" [disabled]="rule.saving" (change)="setEnabled(rule, $any($event.target).checked)"><span>{{ rule.enabled ? 'Enabled' : 'Disabled' }}</span></label>
+          <button type="button" class="text-button" [disabled]="rule.saving" (click)="applyRule(rule)">Apply now</button>
+          <button type="button" class="text-button danger" [disabled]="rule.saving" (click)="deleteRule(rule)">Delete</button>
+        </div>
+      </article>
+    </section>
+  </div>
+</section>

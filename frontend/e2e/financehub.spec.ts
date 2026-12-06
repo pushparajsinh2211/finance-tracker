@@ -593,3 +593,96 @@ test('dashboard includes imported spending without opening the manual expense fo
   await expect(page).toHaveURL(/\/transactions\?needsReview=true$/);
   await expect(page.getByRole('dialog', { name: 'Expense details' })).toBeHidden();
 });
+
+
+test('categorization rules preview matches and preserve user control', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }],
+    categories: [{ id: 'category-food', name: 'Food', color: '#22c55e', isArchived: false }]
+  });
+  await authenticate(page);
+  await mockApi(page, state);
+
+  const rules: Array<Record<string, unknown>> = [];
+  await page.route(`${API_BASE}/financehub/categorization-rules**`, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+
+    if (method === 'GET') {
+      await json(route, 200, {
+        items: rules,
+        accounts: [{
+          id: 'account-1',
+          name: 'Primary bank',
+          sourceType: 'bank',
+          maskedIdentifier: 'xxxx1234'
+        }]
+      });
+      return;
+    }
+
+    if (method === 'POST' && url.pathname.endsWith('/preview')) {
+      await json(route, 200, {
+        totalCount: 2,
+        eligibleCount: 1,
+        items: [{
+          id: 'transaction-1',
+          occurredAt: '2026-12-01T04:30:00Z',
+          description: 'Swiggy dinner',
+          accountName: 'Primary bank',
+          amount: 480,
+          currency: 'INR',
+          direction: 'debit',
+          currentCategoryName: 'Personal choice',
+          willUpdate: false
+        }]
+      });
+      return;
+    }
+
+    if (method === 'POST' && url.pathname === '/api/financehub/categorization-rules') {
+      const body = request.postDataJSON() as {
+        name: string;
+        match: Record<string, string>;
+        categoryId: string;
+      };
+      rules.push({
+        id: 'rule-1',
+        name: body.name,
+        priority: 100,
+        enabled: true,
+        match: body.match,
+        categoryId: body.categoryId,
+        categoryName: 'Food',
+        categoryColor: '#22c55e',
+        matchedCount: 2,
+        appliedCount: 1,
+        createdAt: '2026-12-06T04:30:00Z',
+        updatedAt: '2026-12-06T04:30:00Z'
+      });
+      await json(route, 200, {
+        ...rules[0],
+        application: { matchedCount: 2, updatedCount: 1, skippedUserCount: 1 }
+      });
+      return;
+    }
+
+    await json(route, 404, { message: 'Unhandled categorization rule request' });
+  });
+
+  await page.goto('/rules');
+  await page.getByLabel('Rule name').fill('Swiggy food');
+  await page.getByLabel('Match value').fill('swiggy');
+  await page.getByRole('button', { name: 'Choose category' }).click();
+  await page.getByRole('option', { name: 'Food' }).click();
+
+  await page.getByRole('button', { name: 'Preview matches' }).click();
+  await expect(page.getByText('2 matches')).toBeVisible();
+  await expect(page.getByText('Manual category kept')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Create rule' }).click();
+  await expect(page.getByText('Rule created. 1 existing transaction updated.')).toBeVisible();
+  await expect(page.getByText('Swiggy food')).toBeVisible();
+  await expect(page.getByText('Merchant contains "swiggy"')).toBeVisible();
+});
