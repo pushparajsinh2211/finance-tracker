@@ -420,7 +420,7 @@ test('statement import opens a scoped review queue without reloading after save'
           status: 'posted',
           paymentRail: 'UPI',
           needsReview: true,
-          importRunId
+          importRunId: importId
         }] : [],
         page: 1,
         pageSize: 25,
