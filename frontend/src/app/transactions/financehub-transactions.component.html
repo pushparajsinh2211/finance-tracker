@@ -8,6 +8,21 @@
     <a class="btn btn-primary" routerLink="/connections">Import statement</a>
   </header>
 
+  <section *ngIf="activeImportRunId" class="import-scope" role="status">
+    <div>
+      <strong>These transactions are already saved.</strong>
+      <p>Reviewing only the rows from the statement you just imported.</p>
+      <p *ngIf="activeImport as currentImport" class="import-scope-counts">
+        {{ currentImport.importedCount }} added ·
+        {{ currentImport.duplicateCount }} duplicates skipped ·
+        {{ currentImport.reviewCount }} initially flagged for review
+      </p>
+    </div>
+    <button class="btn btn-secondary" type="button" (click)="clearImportScope()">
+      Show all transactions
+    </button>
+  </section>
+
   <div class="summary-grid">
     <article class="summary-card"><span>Matching transactions</span><strong>{{ totalCount }}</strong></article>
     <article class="summary-card"><span>Needs review</span><strong>{{ reviewCount }}</strong></article>
