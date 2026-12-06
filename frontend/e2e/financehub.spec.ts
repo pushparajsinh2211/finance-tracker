@@ -544,7 +544,7 @@ test('statement import supports bulk review and shows completion progress', asyn
   const importedRow = page.locator('tr').filter({ hasText: 'Synthetic grocery' });
   await importedRow.locator('input[type="checkbox"]').first().check();
   await page.getByLabel('Bulk transaction review').locator('select').selectOption('mark_reviewed');
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.getByLabel('Bulk transaction review').getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('Review applied to 1 transaction.')).toBeVisible();
   await expect(page.getByText('Import review complete')).toBeVisible();
   await expect(importedRow).toBeHidden();
