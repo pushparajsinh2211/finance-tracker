@@ -350,7 +350,7 @@ test('read notifications use the full notification panel width', async ({ page }
 });
 
 
-test('statement import opens a scoped review queue without reloading after save', async ({ page }) => {
+test('statement import supports bulk review and shows completion progress', async ({ page }) => {
   const state = initialState({
     members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }],
     categories: [{ id: 'category-food', name: 'Food', color: '#22c55e', isArchived: false }]
@@ -361,6 +361,7 @@ test('statement import opens a scoped review queue without reloading after save'
   const importId = '55000000-0000-0000-0000-000000000001';
   const transactionId = '65000000-0000-0000-0000-000000000001';
   const transactionRequests: string[] = [];
+  let reviewed = false;
 
   await page.route(`${API_BASE}/financehub/**`, async route => {
     const request = route.request();
@@ -438,7 +439,7 @@ test('statement import opens a scoped review queue without reloading after save'
       const scoped = url.searchParams.get('importRunId') === importId;
       const reviewOnly = url.searchParams.get('needsReview') === 'true';
       await json(route, 200, {
-        items: scoped && reviewOnly ? [{
+        items: scoped && reviewOnly && !reviewed ? [{
           id: transactionId,
           occurredAt: '2026-12-01T04:30:00Z',
           accountId: '75000000-0000-0000-0000-000000000001',
@@ -457,9 +458,9 @@ test('statement import opens a scoped review queue without reloading after save'
         }] : [],
         page: 1,
         pageSize: 25,
-        totalCount: scoped && reviewOnly ? 1 : 0,
-        totalPages: scoped && reviewOnly ? 1 : 0,
-        reviewCount: scoped ? 1 : 0,
+        totalCount: scoped && reviewOnly && !reviewed ? 1 : 0,
+        totalPages: scoped && reviewOnly && !reviewed ? 1 : 0,
+        reviewCount: scoped && !reviewed ? 1 : 0,
         accounts: [{
           id: '75000000-0000-0000-0000-000000000001',
           name: 'Test bank',
@@ -489,6 +490,17 @@ test('statement import opens a scoped review queue without reloading after save'
         pageSize: 10,
         totalCount: 1,
         totalPages: 1
+      });
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/financehub/transactions/bulk-review') {
+      reviewed = true;
+      await json(route, 200, {
+        action: 'mark_reviewed',
+        requestedCount: 1,
+        updatedCount: 1,
+        remainingReviewCount: 0
       });
       return;
     }
@@ -530,16 +542,18 @@ test('statement import opens a scoped review queue without reloading after save'
   expect(transactionRequests[0]).toContain('needsReview=true');
 
   const importedRow = page.locator('tr').filter({ hasText: 'Synthetic grocery' });
-  await importedRow.locator('input[type="checkbox"]').uncheck();
-  await importedRow.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Transaction review saved.')).toBeVisible();
+  await importedRow.locator('input[type="checkbox"]').first().check();
+  await page.getByLabel('Bulk transaction review').locator('select').selectOption('mark_reviewed');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('Review applied to 1 transaction.')).toBeVisible();
+  await expect(page.getByText('Import review complete')).toBeVisible();
   await expect(importedRow).toBeHidden();
-  expect(transactionRequests).toHaveLength(1);
+  await expect.poll(() => transactionRequests.length).toBe(2);
 
   await page.getByRole('button', { name: 'Show all transactions' }).click();
-  await expect.poll(() => transactionRequests.length).toBe(2);
-  expect(transactionRequests[1]).not.toContain('importRunId');
-  expect(transactionRequests[1]).not.toContain('needsReview');
+  await expect.poll(() => transactionRequests.length).toBe(3);
+  expect(transactionRequests[2]).not.toContain('importRunId');
+  expect(transactionRequests[2]).not.toContain('needsReview');
 });
 
 

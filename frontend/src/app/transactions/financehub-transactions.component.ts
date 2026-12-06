@@ -6,6 +6,7 @@ import { CategoryService } from '../categories/category.service';
 import { CategorySelectComponent } from '../ui/category-select/category-select.component';
 import { DatePickerComponent } from '../ui/date-picker/date-picker.component';
 import {
+  BulkReviewAction,
   FinanceHubAccountOption,
   FinanceHubTransaction,
   FinanceHubTransactionService,
@@ -54,6 +55,11 @@ export class FinanceHubTransactionsComponent implements OnInit {
   error = '';
   success = '';
   activeImportRunId = '';
+  selectedIds = new Set<string>();
+  bulkAction: BulkReviewAction | '' = '';
+  bulkCategoryId = '';
+  bulkSaving = false;
+  bulkSummary = '';
 
   constructor(
     private readonly financeHub: FinanceHubTransactionService,
@@ -99,6 +105,7 @@ export class FinanceHubTransactionsComponent implements OnInit {
 
     this.financeHub.getTransactions(request).subscribe({
       next: result => {
+        this.selectedIds.clear();
         this.transactions = result.items.map(item => ({
           ...item,
           draftCategoryId: item.categoryId ?? '',
@@ -177,6 +184,75 @@ export class FinanceHubTransactionsComponent implements OnInit {
     });
   }
 
+  toggleSelected(id: string, checked: boolean): void {
+    if (checked) {
+      this.selectedIds.add(id);
+    } else {
+      this.selectedIds.delete(id);
+    }
+  }
+
+  togglePageSelection(checked: boolean): void {
+    this.selectedIds.clear();
+    if (checked) {
+      this.transactions.forEach(transaction => this.selectedIds.add(transaction.id));
+    }
+  }
+
+  applyBulkAction(): void {
+    if (!this.bulkAction || !this.selectedIds.size) {
+      this.error = 'Select transactions and a bulk action first.';
+      return;
+    }
+    if (this.bulkAction === 'set_category' && !this.bulkCategoryId) {
+      this.error = 'Choose a category before applying it.';
+      return;
+    }
+
+    this.bulkSaving = true;
+    this.error = '';
+    this.success = '';
+    this.bulkSummary = '';
+
+    this.financeHub.bulkReviewTransactions(
+      [...this.selectedIds],
+      this.bulkAction,
+      this.bulkCategoryId || undefined
+    ).subscribe({
+      next: result => {
+        const label = this.bulkActionLabel(result.action);
+        this.bulkSummary =
+          label + ' applied to ' + result.updatedCount + ' transaction' +
+          (result.updatedCount === 1 ? '' : 's') + '.';
+        this.success = this.bulkSummary;
+        this.bulkSaving = false;
+        this.selectedIds.clear();
+        this.bulkAction = '';
+        this.bulkCategoryId = '';
+        this.loadTransactions();
+      },
+      error: error => {
+        this.bulkSaving = false;
+        this.error = error.error?.message ?? 'The selected transactions could not be updated.';
+      }
+    });
+  }
+
+  bulkActionLabel(action: BulkReviewAction): string {
+    const labels: Record<BulkReviewAction, string> = {
+      set_category: 'Category',
+      mark_reviewed: 'Review',
+      mark_transfer: 'Transfer classification',
+      exclude_spending: 'Spending exclusion',
+      include_spending: 'Spending inclusion'
+    };
+    return labels[action];
+  }
+
+  isSelected(id: string): boolean {
+    return this.selectedIds.has(id);
+  }
+
   clearImportScope(): void {
     this.activeImportRunId = '';
     this.filters.reviewState = '';
@@ -214,6 +290,26 @@ export class FinanceHubTransactionsComponent implements OnInit {
       this.page++;
       this.loadTransactions();
     }
+  }
+
+  get selectedCount(): number {
+    return this.selectedIds.size;
+  }
+
+  get allPageSelected(): boolean {
+    return !!this.transactions.length &&
+      this.transactions.every(transaction => this.selectedIds.has(transaction.id));
+  }
+
+  get importReviewProgress(): number {
+    const initialReviewCount = this.activeImport?.reviewCount ?? 0;
+    if (!initialReviewCount) {
+      return 100;
+    }
+    return Math.max(
+      0,
+      Math.min(100, Math.round(((initialReviewCount - this.reviewCount) / initialReviewCount) * 100))
+    );
   }
 
   get activeImport(): ImportRun | undefined {
