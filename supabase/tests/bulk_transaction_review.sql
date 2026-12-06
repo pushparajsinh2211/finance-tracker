@@ -101,13 +101,25 @@ SELECT throws_ok(
    ], 'mark_reviewed'
  )$test$, '42501', NULL, 'mixed unavailable selections fail atomically');
 
+DO $block$
+DECLARE
+    transaction_id_value UUID;
+BEGIN
+    SELECT id INTO transaction_id_value
+    FROM public.financehub_transactions
+    WHERE narration = 'Bulk one';
+
+    PERFORM set_config('test.bulk_transaction_id', transaction_id_value::text, true);
+END
+$block$;
+
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '14000000-0000-0000-0000-000000000002', true);
 
 SELECT throws_ok(
  $test$SELECT public.bulk_review_financehub_transactions(
-   ARRAY[(SELECT id FROM public.financehub_transactions WHERE narration = 'Bulk one')],
+   ARRAY[current_setting('test.bulk_transaction_id')::uuid],
    'mark_reviewed'
  )$test$, '42501', NULL, 'another user cannot bulk review owned transactions');
 
