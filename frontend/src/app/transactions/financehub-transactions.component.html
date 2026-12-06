@@ -17,6 +17,15 @@
         {{ currentImport.duplicateCount }} duplicates skipped ·
         {{ currentImport.reviewCount }} initially flagged for review
       </p>
+      <div class="review-progress" [class.complete]="reviewCount === 0">
+        <div class="review-progress-copy">
+          <strong>{{ reviewCount === 0 ? 'Import review complete' : reviewCount + ' transaction' + (reviewCount === 1 ? '' : 's') + ' remaining' }}</strong>
+          <span>{{ importReviewProgress }}%</span>
+        </div>
+        <div class="review-progress-track" aria-hidden="true">
+          <span [style.width.%]="importReviewProgress"></span>
+        </div>
+      </div>
     </div>
     <button class="btn btn-secondary" type="button" (click)="clearImportScope()">
       Show all transactions
@@ -83,15 +92,48 @@
 
   <section class="card table-card" aria-labelledby="transaction-list-title">
     <div class="section-heading"><div><h2 id="transaction-list-title">Statement ledger</h2><p>Category changes are audited.</p></div><span>Page {{ page }} of {{ totalPages || 1 }}</span></div>
+    <div *ngIf="!loading && transactions.length" class="bulk-toolbar" aria-label="Bulk transaction review">
+      <strong>{{ selectedCount }} selected</strong>
+      <label>
+        <span class="sr-only">Bulk action</span>
+        <select class="form-control" [(ngModel)]="bulkAction" name="bulkAction">
+          <option value="">Choose action</option>
+          <option value="set_category">Assign category</option>
+          <option value="mark_reviewed">Mark reviewed</option>
+          <option value="mark_transfer">Mark as transfer</option>
+          <option value="exclude_spending">Exclude from spending</option>
+          <option value="include_spending">Include in spending</option>
+        </select>
+      </label>
+      <app-category-select
+        *ngIf="bulkAction === 'set_category'"
+        inputId="bulk-transaction-category"
+        [(ngModel)]="bulkCategoryId"
+        name="bulkCategoryId"
+        [options]="categories"
+        [allowClear]="false"
+        placeholder="Choose category"
+        ariaLabel="Bulk transaction category">
+      </app-category-select>
+      <button
+        class="btn btn-primary"
+        type="button"
+        [disabled]="bulkSaving || !selectedCount || !bulkAction || (bulkAction === 'set_category' && !bulkCategoryId)"
+        (click)="applyBulkAction()">
+        {{ bulkSaving ? 'Applying…' : 'Apply' }}
+      </button>
+      <span class="bulk-help">Up to 100 rows per update. Every change is audited.</span>
+    </div>
     <p *ngIf="loading" class="empty-state">Loading imported transactions…</p>
     <div *ngIf="!loading && transactions.length" class="table-wrap">
       <table>
-        <thead><tr><th>Date</th><th>Account</th><th>Transaction</th><th>Amount</th><th>Review and category</th></tr></thead>
+        <thead><tr><th class="select-column"><label class="select-check"><input type="checkbox" aria-label="Select all transactions on this page" [checked]="allPageSelected" (change)="togglePageSelection($any($event.target).checked)"><span class="sr-only">Select page</span></label></th><th>Date</th><th>Account</th><th>Transaction</th><th>Amount</th><th>Review and category</th></tr></thead>
         <tbody>
-          <tr *ngFor="let transaction of transactions" [class.needs-review]="transaction.needsReview">
+          <tr *ngFor="let transaction of transactions" [class.needs-review]="transaction.needsReview" [class.selected-row]="isSelected(transaction.id)">
+            <td class="select-column"><input type="checkbox" [attr.aria-label]="'Select ' + (transaction.merchantName || transaction.narration)" [checked]="isSelected(transaction.id)" (change)="toggleSelected(transaction.id, $any($event.target).checked)"></td>
             <td class="nowrap">{{ transaction.occurredAt | date:'mediumDate':'+0530' }}</td>
             <td><strong>{{ transaction.accountName }}</strong><small>{{ sourceLabel(transaction.sourceType) }} · {{ transaction.maskedIdentifier || 'masked' }}</small></td>
-            <td><strong>{{ transaction.merchantName || transaction.narration }}</strong><small>{{ transaction.paymentRail || transaction.transactionType }}<span *ngIf="transaction.externalReference"> · {{ transaction.externalReference }}</span></small></td>
+            <td><strong>{{ transaction.merchantName || transaction.narration }}</strong><small>{{ transaction.paymentRail || transaction.transactionType }}<span *ngIf="transaction.externalReference"> · {{ transaction.externalReference }}</span></small><span *ngIf="transaction.transactionType === 'transfer'" class="classification-badge">Transfer</span><span *ngIf="transaction.excludedFromSpending" class="classification-badge excluded">Excluded from spending</span></td>
             <td class="amount" [class.credit]="transaction.direction === 'credit'">{{ transaction.direction === 'debit' ? '−' : '+' }}{{ transaction.amount | currency:transaction.currency:'symbol':'1.2-2' }}</td>
             <td>
               <div class="review-controls">

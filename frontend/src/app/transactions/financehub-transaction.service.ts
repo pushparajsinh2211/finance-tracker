@@ -32,6 +32,7 @@ export interface FinanceHubTransaction {
   categoryColor?: string;
   categorySource?: string;
   needsReview: boolean;
+  excludedFromSpending?: boolean;
   importRunId?: string;
   draftCategoryId?: string;
   draftNeedsReview?: boolean;
@@ -70,6 +71,20 @@ export interface ImportPage {
   pageSize: number;
   totalCount: number;
   totalPages: number;
+}
+
+export type BulkReviewAction =
+  | 'set_category'
+  | 'mark_reviewed'
+  | 'mark_transfer'
+  | 'exclude_spending'
+  | 'include_spending';
+
+export interface BulkReviewResult {
+  action: BulkReviewAction;
+  requestedCount: number;
+  updatedCount: number;
+  remainingReviewCount: number;
 }
 
 export interface TransactionFilters {
@@ -114,6 +129,17 @@ export class FinanceHubTransactionService {
     return this.http.patch<Partial<FinanceHubTransaction>>(
       this.apiUrl + '/transactions/' + id + '/review',
       { categoryId, needsReview }
+    );
+  }
+
+  bulkReviewTransactions(
+    transactionIds: string[],
+    action: BulkReviewAction,
+    categoryId?: string
+  ): Observable<BulkReviewResult> {
+    return this.http.post<BulkReviewResult>(
+      this.apiUrl + '/transactions/bulk-review',
+      { transactionIds, action, categoryId: categoryId || null }
     );
   }
 

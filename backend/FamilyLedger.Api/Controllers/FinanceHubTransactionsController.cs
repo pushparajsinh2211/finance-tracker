@@ -105,6 +105,47 @@ public sealed class FinanceHubTransactionsController : ControllerBase
             StatusCodes.Status422UnprocessableEntity);
     }
 
+    [HttpPost("transactions/bulk-review")]
+    public async Task<IActionResult> BulkReviewTransactions(
+        [FromBody] BulkReviewFinanceHubTransactionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var transactionIds = request.TransactionIds?
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToArray() ?? [];
+
+        if (transactionIds.Length is < 1 or > 100)
+            return BadRequest(new { Message = "Select between 1 and 100 transactions." });
+
+        var action = Normalize(request.Action)?.ToLowerInvariant();
+        var allowedActions = new[]
+        {
+            "set_category",
+            "mark_reviewed",
+            "mark_transfer",
+            "exclude_spending",
+            "include_spending"
+        };
+
+        if (action is null || !allowedActions.Contains(action))
+            return BadRequest(new { Message = "Choose a supported bulk review action." });
+
+        if (action == "set_category" && request.CategoryId is null)
+            return BadRequest(new { Message = "Choose a category before applying it." });
+
+        return await SendRpcAsync(
+            "bulk_review_financehub_transactions",
+            new
+            {
+                p_transaction_ids = transactionIds,
+                p_action = action,
+                p_category_id = request.CategoryId
+            },
+            cancellationToken,
+            StatusCodes.Status422UnprocessableEntity);
+    }
+
     [HttpGet("imports")]
     public async Task<IActionResult> ListImports(
         [FromQuery] int page = 1,
@@ -190,4 +231,11 @@ public sealed class ReviewFinanceHubTransactionRequest
 {
     public Guid? CategoryId { get; set; }
     public bool NeedsReview { get; set; }
+}
+
+public sealed class BulkReviewFinanceHubTransactionsRequest
+{
+    public List<Guid> TransactionIds { get; set; } = [];
+    public string Action { get; set; } = "";
+    public Guid? CategoryId { get; set; }
 }
