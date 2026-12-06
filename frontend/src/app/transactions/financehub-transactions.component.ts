@@ -216,6 +216,10 @@ export class FinanceHubTransactionsComponent implements OnInit {
     }
   }
 
+  get activeImport(): ImportRun | undefined {
+    return this.imports.find(item => item.id === this.activeImportRunId);
+  }
+
   sourceLabel(value?: string): string {
     return value === 'credit_card' ? 'Credit card' : value === 'bank' ? 'Bank' : value ?? 'Statement';
   }
