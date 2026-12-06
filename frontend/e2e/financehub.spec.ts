@@ -674,7 +674,7 @@ test('categorization rules preview matches and preserve user control', async ({ 
   await page.goto('/rules');
   await page.getByLabel('Rule name').fill('Swiggy food');
   await page.getByLabel('Match value').fill('swiggy');
-  await page.getByRole('button', { name: 'Choose category' }).click();
+  await page.locator('#rule-category').click();
   await page.getByRole('option', { name: 'Food' }).click();
 
   await page.getByRole('button', { name: 'Preview matches' }).click();
