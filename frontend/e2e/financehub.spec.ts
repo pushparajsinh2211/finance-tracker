@@ -8,6 +8,7 @@ type ApiState = {
   members: Array<Record<string, unknown>>;
   categories: Array<Record<string, unknown>>;
   expenses: Array<Record<string, unknown>>;
+  ledgerEntries?: Array<Record<string, unknown>>;
   notifications: Array<Record<string, unknown>>;
   requests: Array<{ method: string; path: string; body: unknown }>;
   resetStatus?: number;
@@ -108,6 +109,38 @@ async function mockApi(page: Page, state: ApiState): Promise<void> {
 
     if (method === 'GET' && path === '/api/categories') {
       await json(route, 200, state.categories);
+      return;
+    }
+
+    if (method === 'GET' && path === '/api/financehub/ledger') {
+      const items = state.ledgerEntries ?? state.expenses.map(expense => ({
+        ...expense,
+        source: 'manual',
+        expenseId: expense['id'],
+        signedAmount: Number(expense['amount'] ?? 0),
+        direction: 'debit',
+        transactionType: 'cash',
+        description: expense['note'] || 'Manual expense',
+        needsReview: false
+      }));
+      const totalSpent = items.reduce(
+        (total, item) => total + Number(item['signedAmount'] ?? item['amount'] ?? 0),
+        0
+      );
+      const positiveCount = items.filter(
+        item => Number(item['signedAmount'] ?? item['amount'] ?? 0) > 0
+      ).length;
+      await json(route, 200, {
+        items,
+        totalCount: items.length,
+        manualCount: items.filter(item => item['source'] === 'manual').length,
+        importedCount: items.filter(item => item['source'] === 'imported').length,
+        reviewCount: items.filter(item => item['needsReview']).length,
+        totalSpent,
+        averageExpense: positiveCount ? totalSpent / positiveCount : 0,
+        topCategoryId: items.find(item => item['categoryId'])?.['categoryId'] ?? null,
+        limited: false
+      });
       return;
     }
 
@@ -507,4 +540,42 @@ test('statement import opens a scoped review queue without reloading after save'
   await expect.poll(() => transactionRequests.length).toBe(2);
   expect(transactionRequests[1]).not.toContain('importRunId');
   expect(transactionRequests[1]).not.toContain('needsReview');
+});
+
+
+test('dashboard includes imported spending without opening the manual expense form', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }],
+    categories: [{ id: 'category-food', name: 'Food', color: '#22c55e', isArchived: false }],
+    ledgerEntries: [{
+      id: 'imported-transaction-1',
+      transactionId: 'imported-transaction-1',
+      source: 'imported',
+      date: new Date().toISOString().slice(0, 10),
+      amount: 480,
+      signedAmount: 480,
+      direction: 'debit',
+      transactionType: 'purchase',
+      description: 'Imported supermarket purchase',
+      categoryId: null,
+      categoryName: null,
+      categoryColor: null,
+      needsReview: true,
+      isRecurring: false,
+      accountName: 'Primary bank'
+    }]
+  });
+  await authenticate(page);
+  await mockApi(page, state);
+
+  await page.goto('/dashboard');
+
+  await expect(page.getByText('Imported supermarket purchase')).toBeVisible();
+  await expect(page.getByText('Imported', { exact: true })).toBeVisible();
+  await expect(page.getByText('Primary bank')).toBeVisible();
+  await expect(page.getByText(/1 imported transaction needs review/i)).toBeVisible();
+
+  await page.getByText('Imported supermarket purchase').click();
+  await expect(page).toHaveURL(/\/transactions\?needsReview=true$/);
+  await expect(page.getByRole('dialog', { name: 'Expense details' })).toBeHidden();
 });

@@ -21,6 +21,28 @@ public sealed class FinanceHubTransactionsController : ControllerBase
         _configuration = configuration;
     }
 
+    [HttpGet("ledger")]
+    public async Task<IActionResult> ListUnifiedSpendingLedger(
+        [FromQuery] DateOnly? startDate = null,
+        [FromQuery] DateOnly? endDate = null,
+        [FromQuery] Guid? categoryId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (startDate.HasValue && endDate.HasValue && startDate > endDate)
+            return BadRequest(new { Message = "Start date cannot be after end date." });
+
+        return await SendRpcAsync(
+            "list_unified_spending_ledger",
+            new
+            {
+                p_start_date = startDate,
+                p_end_date = endDate,
+                p_category_id = categoryId,
+                p_limit = 500
+            },
+            cancellationToken);
+    }
+
     [HttpGet("transactions")]
     public async Task<IActionResult> ListTransactions(
         [FromQuery] int page = 1,

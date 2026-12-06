@@ -21,6 +21,18 @@ A successful statement commit already persists every non-duplicate row in the ca
 
 The client opens the transaction ledger with the returned import-run identifier so users initially see only the rows from that statement. The database applies this scope through the owned raw-transaction lineage. Clearing the scope returns to the complete ledger. Review updates are applied optimistically so a filtered row can leave the review queue without reloading the entire page.
 
+## Unified spending dashboard
+
+The dashboard uses a read model rather than copying imported transactions into the manual `expenses` table. It combines the signed spending effect of:
+
+- owned, active manual expenses;
+- owned, posted imported purchases, fees, cash entries and adjustments;
+- owned imported refunds as negative spending.
+
+Transactions explicitly classified as transfers are excluded. Transactions participating in a confirmed transfer or card-payment match are also excluded, preventing double-counting. Reversed, deleted, income and unrelated credit rows do not contribute to spending.
+
+Imported rows retain their canonical transaction and raw-import lineage. Dashboard users can open those rows in the audited review queue, while manual rows continue to use the expense editor. Imported account data remains owner-scoped; this read model does not expand financial-data visibility to other family members.
+
 ## Idempotency
 
 The database enforces uniqueness for provider/external references and raw checksums within a connection. Every webhook delivery and scheduled poll must supply or derive an idempotency key. Retrying a failed import resumes from its recorded cursor; it does not create a parallel ledger.

@@ -408,3 +408,80 @@
     display: none;
   }
 }
+
+
+.review-notice {
+  display: flex;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: var(--radius-lg);
+}
+
+.review-notice p {
+  margin: .2rem 0 0;
+  color: var(--text-muted);
+  font-size: .75rem;
+}
+
+.source-badge,
+.review-badge {
+  display: inline-flex;
+  padding: .18rem .48rem;
+  align-items: center;
+  color: #475569;
+  font-size: .64rem;
+  font-weight: 750;
+  background: #f1f5f9;
+  border-radius: 999px;
+}
+
+.source-badge.source-imported {
+  color: #4338ca;
+  background: #eef2ff;
+}
+
+.expense-table td small {
+  display: block;
+  margin-top: .3rem;
+  color: var(--text-muted);
+  font-size: .68rem;
+}
+
+.expense-table tr.imported-entry {
+  background: rgba(238, 242, 255, .32);
+}
+
+.expense-table tr.needs-review {
+  box-shadow: inset 3px 0 #f59e0b;
+}
+
+.review-badge {
+  margin-left: .45rem;
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.amount-column.refund-amount {
+  color: var(--success);
+}
+
+.ledger-limit {
+  padding: .9rem 1.5rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .72rem;
+  text-align: center;
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 640px) {
+  .review-notice {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
