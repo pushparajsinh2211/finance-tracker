@@ -19,6 +19,7 @@ Implemented:
 - Read-only client policies for import accounts, runs, raw payloads and canonical transactions.
 - A provider adapter boundary that remains deliberately unconfigured.
 - Unified imported transaction search, filters, paginated review/category correction and import history.
+- Unified dashboard spending read model for owned manual expenses and imported purchases/refunds without duplicating source rows.
 - Immutable audit events for imported-transaction corrections.
 
 Implemented in the import expansion:
