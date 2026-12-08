@@ -150,6 +150,8 @@ SELECT lives_ok(
     'statement rows are available to the unified ledger'
 );
 
+RESET ROLE;
+
 INSERT INTO public.transaction_matches (
     user_id,
     transaction_id,
@@ -171,6 +173,13 @@ FROM public.financehub_transactions payment
 CROSS JOIN public.financehub_transactions counterpart
 WHERE payment.narration = 'Card bill payment'
   AND counterpart.narration = 'Card payment counterpart';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '16000000-0000-0000-0000-000000000001',
+    true
+);
 
 SELECT is(
     (public.list_unified_spending_ledger() ->> 'totalCount')::INTEGER,
