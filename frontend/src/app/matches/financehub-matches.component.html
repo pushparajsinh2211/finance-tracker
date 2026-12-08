@@ -1,0 +1,78 @@
+<section class="matches-page container">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Reconciliation workspace</p>
+      <h1>Transfers & card payments</h1>
+      <p>Review conservative suggestions before excluding both sides from spending.</p>
+    </div>
+    <button type="button" class="btn btn-secondary" [disabled]="refreshing" (click)="refreshSuggestions()">
+      {{ refreshing ? 'Checking…' : 'Refresh suggestions' }}
+    </button>
+  </header>
+
+  <p *ngIf="error" class="alert-error" role="alert">{{ error }}</p>
+  <p *ngIf="success" class="alert-success" role="status">{{ success }}</p>
+
+  <div class="summary-grid">
+    <button type="button" [class.active]="status === 'suggested'" (click)="status = 'suggested'; loadMatches(true)">
+      <span>Needs review</span><strong>{{ suggestedCount }}</strong>
+    </button>
+    <button type="button" [class.active]="status === 'confirmed'" (click)="status = 'confirmed'; loadMatches(true)">
+      <span>Confirmed</span><strong>{{ confirmedCount }}</strong>
+    </button>
+    <button type="button" [class.active]="status === 'rejected'" (click)="status = 'rejected'; loadMatches(true)">
+      <span>Rejected</span><strong>{{ rejectedCount }}</strong>
+    </button>
+  </div>
+
+  <p *ngIf="loading" class="empty-state">Loading transaction matches…</p>
+  <section *ngIf="!loading && matches.length" class="match-list" aria-live="polite">
+    <article *ngFor="let match of matches" class="card match-card">
+      <div class="match-heading">
+        <div>
+          <span class="type-badge">{{ typeLabel(match.matchType) }}</span>
+          <strong>{{ confidence(match.score) }}</strong>
+        </div>
+        <span class="status" [class.confirmed]="match.status === 'confirmed'" [class.rejected]="match.status === 'rejected'">{{ match.status }}</span>
+      </div>
+
+      <div class="transaction-pair">
+        <section>
+          <span class="direction debit">Money out</span>
+          <strong>{{ debitSide(match).accountName }}</strong>
+          <p>{{ debitSide(match).description }}</p>
+          <small>{{ debitSide(match).occurredAt | date:'mediumDate' }} · {{ debitSide(match).maskedIdentifier || 'masked' }}</small>
+          <b>−{{ debitSide(match).amount | currency:debitSide(match).currency }}</b>
+        </section>
+        <div class="pair-arrow" aria-hidden="true">→</div>
+        <section>
+          <span class="direction credit">Money in</span>
+          <strong>{{ creditSide(match).accountName }}</strong>
+          <p>{{ creditSide(match).description }}</p>
+          <small>{{ creditSide(match).occurredAt | date:'mediumDate' }} · {{ creditSide(match).maskedIdentifier || 'masked' }}</small>
+          <b>+{{ creditSide(match).amount | currency:creditSide(match).currency }}</b>
+        </section>
+      </div>
+
+      <ul class="reasons"><li *ngFor="let reason of match.reasons">{{ reason }}</li></ul>
+
+      <div *ngIf="match.status === 'suggested'" class="match-actions">
+        <button type="button" class="btn btn-secondary" [disabled]="match.saving" (click)="review(match, 'rejected')">Not a match</button>
+        <button type="button" class="btn btn-primary" [disabled]="match.saving" (click)="review(match, 'confirmed')">{{ match.saving ? 'Saving…' : 'Confirm match' }}</button>
+      </div>
+      <p *ngIf="match.status === 'confirmed'" class="decision-note">Both transactions are linked and excluded from spending totals.</p>
+      <p *ngIf="match.status === 'rejected'" class="decision-note">This pair remains independent in reporting.</p>
+    </article>
+  </section>
+
+  <div *ngIf="!loading && !matches.length" class="card empty-state">
+    <strong>{{ status === 'suggested' ? 'No suggestions need review' : 'No ' + status + ' matches' }}</strong>
+    <p>Suggestions require equal amounts, opposite directions, different owned accounts, and dates within three days.</p>
+  </div>
+
+  <div class="pagination" *ngIf="totalPages > 1">
+    <button class="btn btn-secondary" [disabled]="page <= 1" (click)="previousPage()">Previous</button>
+    <span>{{ totalCount }} matches · page {{ page }} of {{ totalPages }}</span>
+    <button class="btn btn-secondary" [disabled]="page >= totalPages" (click)="nextPage()">Next</button>
+  </div>
+</section>

@@ -22,6 +22,7 @@ Implemented:
 - Unified dashboard spending read model for owned manual expenses and imported purchases/refunds without duplicating source rows.
 - Atomic bulk review for up to 100 owned transactions: category assignment, review completion, transfer classification and reversible spending exclusion.
 - Deterministic user categorization rules with preview, future-import application, existing-row backfill, explanations, enable/disable and deletion controls.
+- Conservative owned-account transfer and card-payment suggestions with confidence reasons, explicit confirmation/rejection, overlap protection and audited double-count prevention.
 - Immutable audit events for imported-transaction corrections.
 
 Implemented in the import expansion:

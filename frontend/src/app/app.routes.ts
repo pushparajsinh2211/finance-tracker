@@ -34,6 +34,7 @@ export const routes: Routes = [
             { path: 'connections', loadComponent: () => import('./connections/connections.component').then(m => m.ConnectionsComponent) },
             { path: 'transactions', loadComponent: () => import('./transactions/financehub-transactions.component').then(m => m.FinanceHubTransactionsComponent) },
             { path: 'rules', loadComponent: () => import('./categorization-rules/categorization-rules.component').then(m => m.CategorizationRulesComponent) },
+            { path: 'matches', loadComponent: () => import('./matches/financehub-matches.component').then(m => m.FinanceHubMatchesComponent) },
             { path: 'budgets', loadComponent: () => import('./budgets/budgets-view/budgets-view.component').then(m => m.BudgetsViewComponent) },
             { path: 'finance', loadComponent: () => import('./finance/finance-view/finance-view.component').then(m => m.FinanceViewComponent) },
             { path: 'family', loadComponent: () => import('./family/family-view/family-view.component').then(m => m.FamilyViewComponent) },

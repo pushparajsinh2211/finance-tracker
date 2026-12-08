@@ -33,6 +33,12 @@ Transactions explicitly classified as transfers are excluded. Transactions parti
 
 Imported rows retain their canonical transaction and raw-import lineage. Dashboard users can open those rows in the audited review queue, while manual rows continue to use the expense editor. Imported account data remains owner-scoped; this read model does not expand financial-data visibility to other family members.
 
+## Transfer and card-payment matching
+
+After each canonical transaction insert, FinanceHub looks for an opposite-direction transaction on another owned account with the same amount and currency within three days. A card payment additionally requires the credit side to belong to a credit-card account and the debit side to a non-card account. Suggestions store their confidence and plain-language reasons but do not change reporting.
+
+Only the owner can confirm or reject a suggestion. Confirmation links both transactions, clears their review flags, excludes both sides from the unified spending ledger, and rejects overlapping suggestions. Confirmed ordinary transfers are also classified as `transfer`; card payments retain their original source type. Every decision and transaction change is audited. Rejection leaves reporting unchanged.
+
 ## Categorization rules
 
 Users can create deterministic rules for merchant, narration, UPI handle, exact amount or owned account. A preview shows matching existing rows and explicitly identifies manual category choices that will be preserved. Enabled rules are evaluated in priority and creation order before each new canonical transaction is inserted.
