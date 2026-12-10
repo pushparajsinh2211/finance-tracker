@@ -686,3 +686,85 @@ test('categorization rules preview matches and preserve user control', async ({ 
   await expect(page.getByText('Swiggy food')).toBeVisible();
   await expect(page.getByText('Merchant contains "swiggy"')).toBeVisible();
 });
+
+
+test('transfer matching requires explicit confirmation before changing reporting', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }]
+  });
+  await authenticate(page);
+  await mockApi(page, state);
+
+  let reviewed = false;
+  await page.route(`${API_BASE}/financehub/matches**`, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+
+    if (method === 'GET') {
+      await json(route, 200, {
+        items: reviewed ? [] : [{
+          id: 'match-1',
+          matchType: 'card_payment',
+          score: 0.95,
+          reasons: ['Exact amount and currency', 'Opposite directions on Bank and Card', '0-day posting difference'],
+          status: 'suggested',
+          createdAt: '2026-12-08T04:30:00Z',
+          transaction: {
+            id: 'transaction-1',
+            occurredAt: '2026-12-01T04:30:00Z',
+            description: 'Credit card payment',
+            amount: 5000,
+            currency: 'INR',
+            direction: 'debit',
+            accountId: 'account-bank',
+            accountName: 'Salary bank',
+            sourceType: 'bank',
+            maskedIdentifier: 'xxxx3000'
+          },
+          candidate: {
+            id: 'transaction-2',
+            occurredAt: '2026-12-01T06:30:00Z',
+            description: 'Payment received',
+            amount: 5000,
+            currency: 'INR',
+            direction: 'credit',
+            accountId: 'account-card',
+            accountName: 'Rewards card',
+            sourceType: 'credit_card',
+            maskedIdentifier: 'xxxx4000'
+          }
+        }],
+        page: 1,
+        pageSize: 20,
+        totalCount: reviewed ? 0 : 1,
+        totalPages: reviewed ? 0 : 1,
+        suggestedCount: reviewed ? 0 : 1,
+        confirmedCount: reviewed ? 1 : 0,
+        rejectedCount: 0
+      });
+      return;
+    }
+
+    if (method === 'POST' && url.pathname.endsWith('/match-1/review')) {
+      reviewed = true;
+      await json(route, 200, {
+        id: 'match-1',
+        status: 'confirmed',
+        matchType: 'card_payment',
+        conflictsRejected: 0
+      });
+      return;
+    }
+
+    await json(route, 404, { message: 'Unhandled match request' });
+  });
+
+  await page.goto('/matches');
+  await expect(page.getByText('95% confidence')).toBeVisible();
+  await expect(page.getByText('Salary bank')).toBeVisible();
+  await expect(page.getByText('Rewards card')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm match' }).click();
+  await expect(page.getByText('Card payment confirmed. Both sides are now excluded from spending.')).toBeVisible();
+  await expect(page.getByText('No suggestions need review')).toBeVisible();
+});
