@@ -768,3 +768,40 @@ test('transfer matching requires explicit confirmation before changing reporting
   await expect(page.getByText('Card payment confirmed. Both sides are now excluded from spending.')).toBeVisible();
   await expect(page.getByText('No suggestions need review')).toBeVisible();
 });
+
+
+test('transaction lifecycle converts an imported purchase into a linked EMI plan', async ({ page }) => {
+  const state = initialState({ members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }] });
+  await authenticate(page);
+  await mockApi(page, state);
+
+  await page.route(`${API_BASE}/financehub/**`, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    if (method === 'GET' && url.pathname === '/api/financehub/transactions') {
+      await json(route, 200, { items: [{
+        id:'transaction-life',occurredAt:'2026-12-01T04:30:00Z',accountId:'account-1',accountName:'Rewards card',sourceType:'credit_card',maskedIdentifier:'xxxx6000',narration:'Laptop purchase',amount:12000,currency:'INR',direction:'debit',transactionType:'purchase',status:'posted',needsReview:true
+      }],page:1,pageSize:25,totalCount:1,totalPages:1,reviewCount:1,accounts:[],paymentRails:[] }); return;
+    }
+    if (method === 'GET' && url.pathname.endsWith('/lifecycle-candidates')) {
+      await json(route,200,{items:[]}); return;
+    }
+    if (method === 'GET' && url.pathname === '/api/financehub/imports') {
+      await json(route,200,{items:[],page:1,pageSize:10,totalCount:0,totalPages:0}); return;
+    }
+    if (method === 'POST' && url.pathname.endsWith('/lifecycle')) {
+      await json(route,200,{id:'transaction-life',action:'convert_emi',status:'posted',emiId:'emi-1'}); return;
+    }
+    await json(route,404,{message:'Unhandled lifecycle request'});
+  });
+
+  await page.goto('/transactions');
+  await page.getByRole('button',{name:'Lifecycle'}).click();
+  await page.getByLabel('Action').selectOption('convert_emi');
+  await page.getByLabel('Lender').fill('Lifecycle Bank');
+  await page.getByLabel('Monthly EMI').fill('2200');
+  await page.getByLabel('Tenure months').fill('6');
+  await page.getByRole('button',{name:'Save lifecycle'}).click();
+  await expect(page.getByText('EMI plan created and linked to the imported purchase.')).toBeVisible();
+});

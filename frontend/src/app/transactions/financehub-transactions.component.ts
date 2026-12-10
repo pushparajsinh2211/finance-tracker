@@ -11,6 +11,8 @@ import {
   FinanceHubTransaction,
   FinanceHubTransactionService,
   ImportRun,
+  LifecycleCandidate,
+  LifecycleRequest,
   TransactionFilters
 } from './financehub-transaction.service';
 
@@ -60,6 +62,15 @@ export class FinanceHubTransactionsComponent implements OnInit {
   bulkCategoryId = '';
   bulkSaving = false;
   bulkSummary = '';
+  lifecycleTransaction?: FinanceHubTransaction;
+  lifecycleCandidates: LifecycleCandidate[] = [];
+  lifecycleAction: LifecycleRequest['action'] = 'link_refund';
+  lifecycleLinkedId = '';
+  lifecycleLender = '';
+  lifecycleMonthlyEmi?: number;
+  lifecycleTenureMonths?: number;
+  lifecycleStartDate = '';
+  lifecycleLoading = false;
 
   constructor(
     private readonly financeHub: FinanceHubTransactionService,
@@ -251,6 +262,66 @@ export class FinanceHubTransactionsComponent implements OnInit {
 
   isSelected(id: string): boolean {
     return this.selectedIds.has(id);
+  }
+
+  openLifecycle(transaction: FinanceHubTransaction): void {
+    this.lifecycleTransaction = transaction;
+    this.lifecycleAction = transaction.status === 'pending' ? 'mark_posted' : 'link_refund';
+    this.lifecycleLinkedId = '';
+    this.lifecycleLender = transaction.accountName;
+    this.lifecycleMonthlyEmi = undefined;
+    this.lifecycleTenureMonths = undefined;
+    this.lifecycleStartDate = transaction.occurredAt.slice(0, 10);
+    this.lifecycleCandidates = [];
+    this.financeHub.getLifecycleCandidates(transaction.id).subscribe({
+      next: result => this.lifecycleCandidates = result.items,
+      error: () => this.lifecycleCandidates = []
+    });
+  }
+
+  closeLifecycle(): void {
+    this.lifecycleTransaction = undefined;
+  }
+
+  saveLifecycle(): void {
+    const transaction = this.lifecycleTransaction;
+    if (!transaction) return;
+
+    const request: LifecycleRequest = {
+      action: this.lifecycleAction,
+      linkedTransactionId: this.lifecycleLinkedId || undefined
+    };
+    if (this.lifecycleAction === 'convert_emi') {
+      request.lenderName = this.lifecycleLender.trim();
+      request.monthlyEmi = this.lifecycleMonthlyEmi;
+      request.tenureMonths = this.lifecycleTenureMonths;
+      request.startDate = this.lifecycleStartDate;
+      if (!request.lenderName || !request.monthlyEmi || !request.tenureMonths || !request.startDate) {
+        this.error = 'Complete all EMI plan fields.';
+        return;
+      }
+    }
+    if (this.lifecycleAction === 'link_refund' && !request.linkedTransactionId) {
+      this.error = 'Choose the refund transaction.';
+      return;
+    }
+
+    this.lifecycleLoading = true;
+    this.error = '';
+    this.financeHub.updateLifecycle(transaction.id, request).subscribe({
+      next: result => {
+        this.lifecycleLoading = false;
+        this.lifecycleTransaction = undefined;
+        this.success = result.action === 'convert_emi'
+          ? 'EMI plan created and linked to the imported purchase.'
+          : 'Transaction lifecycle updated.';
+        this.loadTransactions();
+      },
+      error: error => {
+        this.lifecycleLoading = false;
+        this.error = error.error?.message ?? 'The lifecycle update could not be saved.';
+      }
+    });
   }
 
   clearImportScope(): void {
