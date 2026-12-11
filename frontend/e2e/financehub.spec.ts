@@ -799,7 +799,7 @@ test('transaction lifecycle converts an imported purchase into a linked EMI plan
   await page.goto('/transactions');
   await page.getByRole('button',{name:'Lifecycle'}).click();
   const lifecycleDialog = page.getByRole('dialog', { name: 'Manage lifecycle' });
-  await lifecycleDialog.getByLabel('Action').selectOption('convert_emi');
+  await lifecycleDialog.locator('select').first().selectOption('convert_emi');
   await lifecycleDialog.getByLabel('Lender').fill('Lifecycle Bank');
   await lifecycleDialog.getByLabel('Monthly EMI').fill('2200');
   await lifecycleDialog.getByLabel('Tenure months').fill('6');
