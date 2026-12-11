@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
-SELECT plan(20);
+SELECT plan(21);
 
 INSERT INTO auth.users (id,email) VALUES
 ('17000000-0000-0000-0000-000000000001','life-owner@example.test'),
@@ -113,7 +113,7 @@ INSERT INTO public.emis (
 user_id,lender_name,principal,monthly_emi,start_date,tenure_months,source_transaction_id
 ) VALUES (
 auth.uid(),'Foreign source',12000,2200,'2026-12-10',6,
-(SELECT id FROM public.financehub_transactions WHERE narration='Laptop purchase')
+'57000000-0000-0000-0000-000000000001'
 )$test$,'42501',NULL,'an EMI cannot reference another owner transaction');
 
 SELECT throws_ok($test$SELECT public.update_financehub_transaction_lifecycle(
