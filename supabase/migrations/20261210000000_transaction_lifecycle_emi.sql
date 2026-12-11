@@ -8,6 +8,37 @@ CREATE UNIQUE INDEX ux_emis_source_transaction
     ON public.emis (source_transaction_id)
     WHERE source_transaction_id IS NOT NULL;
 
+CREATE OR REPLACE FUNCTION public.enforce_emi_source_transaction_owner()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+BEGIN
+    IF NEW.source_transaction_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    PERFORM 1
+    FROM public.financehub_transactions transaction_row
+    WHERE transaction_row.id = NEW.source_transaction_id
+      AND transaction_row.user_id = NEW.user_id
+      AND transaction_row.deleted_at IS NULL;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The EMI source transaction must belong to the EMI owner'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN NEW;
+END
+$function$;
+
+CREATE TRIGGER enforce_emi_source_transaction_owner
+BEFORE INSERT OR UPDATE OF source_transaction_id, user_id ON public.emis
+FOR EACH ROW
+EXECUTE FUNCTION public.enforce_emi_source_transaction_owner();
+
 ALTER TABLE public.financehub_transaction_audit
     ADD COLUMN previous_status TEXT,
     ADD COLUMN new_status TEXT,
@@ -140,6 +171,7 @@ BEGIN
           ON raw_row.id = transaction_row.raw_transaction_id
         LEFT JOIN public.emis emi_row
           ON emi_row.source_transaction_id = transaction_row.id
+         AND emi_row.user_id = transaction_row.user_id
         WHERE transaction_row.user_id = current_user_id
           AND transaction_row.deleted_at IS NULL
           AND (p_import_run_id IS NULL OR raw_row.import_run_id = p_import_run_id)
@@ -352,6 +384,11 @@ BEGIN
                 USING ERRCODE = '22023';
         END IF;
 
+        IF transaction_row.linked_transaction_id IS NOT NULL THEN
+            RAISE EXCEPTION 'This transaction already has a linked counterpart'
+                USING ERRCODE = '22023';
+        END IF;
+
         IF p_linked_transaction_id IS NOT NULL THEN
             SELECT * INTO linked_row
             FROM public.financehub_transactions
@@ -412,15 +449,30 @@ BEGIN
                 linked_row.id, current_user_id,
                 linked_row.category_id, linked_row.category_id,
                 linked_row.needs_review, false,
-                linked_row.transaction_type, 'refund',
+                linked_row.transaction_type,
+                CASE
+                    WHEN action_value = 'link_refund' THEN 'refund'
+                    ELSE linked_row.transaction_type
+                END,
                 linked_row.excluded_from_spending, linked_row.excluded_from_spending,
-                linked_row.status, linked_row.status,
+                linked_row.status,
+                CASE
+                    WHEN action_value = 'mark_reversed' THEN 'reversed'
+                    ELSE linked_row.status
+                END,
                 linked_row.linked_transaction_id, transaction_row.id,
                 action_value
             );
 
             UPDATE public.financehub_transactions
-            SET transaction_type = 'refund',
+            SET transaction_type = CASE
+                    WHEN action_value = 'link_refund' THEN 'refund'
+                    ELSE transaction_type
+                END,
+                status = CASE
+                    WHEN action_value = 'mark_reversed' THEN 'reversed'
+                    ELSE status
+                END,
                 linked_transaction_id = transaction_row.id,
                 needs_review = false,
                 updated_at = now()
