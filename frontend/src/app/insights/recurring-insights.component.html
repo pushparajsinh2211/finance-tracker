@@ -1,0 +1,59 @@
+<section class="insights-page container">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Explainable patterns</p>
+      <h1>Recurring payments</h1>
+      <p>Review likely subscriptions and regular debits found in your imported transactions.</p>
+    </div>
+    <div class="status-tabs" aria-label="Insight status">
+      <button type="button" [class.active]="status === 'active'" (click)="selectStatus('active')">Active</button>
+      <button type="button" [class.active]="status === 'dismissed'" (click)="selectStatus('dismissed')">Hidden</button>
+    </div>
+  </header>
+
+  <p class="disclaimer">{{ disclaimer || 'Patterns are observations, not confirmed subscriptions or financial advice.' }}</p>
+  <p *ngIf="error" class="alert-error" role="alert">{{ error }}</p>
+  <p *ngIf="success" class="alert-success" role="status">{{ success }}</p>
+  <p *ngIf="loading" class="card empty-state">Checking your transaction history…</p>
+
+  <section *ngIf="!loading && insights.length" class="insight-grid" aria-live="polite">
+    <article *ngFor="let insight of insights" class="card insight-card">
+      <div class="card-heading">
+        <div>
+          <span class="cadence">{{ cadenceLabel(insight.cadence) }}</span>
+          <h2>{{ insight.merchantName }}</h2>
+        </div>
+        <strong>{{ insight.averageAmount | currency:'INR' }}</strong>
+      </div>
+
+      <p class="explanation">{{ insight.explanation }}</p>
+      <dl>
+        <div><dt>Estimated monthly</dt><dd>{{ insight.monthlyEquivalent | currency:'INR' }}</dd></div>
+        <div><dt>Estimated annual</dt><dd>{{ insight.annualEstimate | currency:'INR' }}</dd></div>
+        <div><dt>Next expected</dt><dd>{{ insight.nextExpected | date:'mediumDate' }}</dd></div>
+        <div><dt>Evidence</dt><dd>{{ insight.occurrenceCount }} payments</dd></div>
+      </dl>
+
+      <div class="confidence">
+        <span [style.width.%]="insight.confidence * 100"></span>
+      </div>
+      <small>{{ confidence(insight.confidence) }} · seen {{ insight.firstSeen | date:'mediumDate' }}–{{ insight.lastSeen | date:'mediumDate' }}</small>
+
+      <footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="insight.saving"
+          (click)="updateStatus(insight, status === 'active' ? 'dismissed' : 'active')">
+          {{ insight.saving ? 'Saving…' : (status === 'active' ? 'Hide insight' : 'Restore insight') }}
+        </button>
+      </footer>
+    </article>
+  </section>
+
+  <div *ngIf="!loading && !insights.length" class="card empty-state">
+    <strong>{{ status === 'active' ? 'No recurring patterns found yet' : 'No hidden insights' }}</strong>
+    <p *ngIf="status === 'active'">At least three similar posted debits with a stable weekly, monthly, quarterly, or annual interval are required.</p>
+    <p *ngIf="status === 'dismissed'">Insights you hide will appear here and can be restored.</p>
+  </div>
+</section>
