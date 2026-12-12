@@ -1,0 +1,64 @@
+<section class="insights-page container">
+  <nav class="insight-kind-tabs" aria-label="Insight type">
+    <a routerLink="/insights">Recurring payments</a>
+    <a routerLink="/insights/anomalies" class="active">Unusual amounts</a>
+  </nav>
+
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Explainable observations</p>
+      <h1>Unusual transaction amounts</h1>
+      <p>Review recent merchant debits that are substantially above your earlier similar payments.</p>
+    </div>
+    <div class="status-tabs" aria-label="Insight status">
+      <button type="button" [class.active]="status === 'active'" (click)="selectStatus('active')">Active</button>
+      <button type="button" [class.active]="status === 'dismissed'" (click)="selectStatus('dismissed')">Hidden</button>
+    </div>
+  </header>
+
+  <p class="disclaimer">{{ disclaimer || 'Unusual does not imply fraud and is not financial advice.' }}</p>
+  <p *ngIf="error" class="alert-error" role="alert">{{ error }}</p>
+  <p *ngIf="success" class="alert-success" role="status">{{ success }}</p>
+  <p *ngIf="loading" class="card empty-state">Comparing recent transactions with your history…</p>
+
+  <section *ngIf="!loading && insights.length" class="insight-grid" aria-live="polite">
+    <article *ngFor="let insight of insights" class="card insight-card">
+      <div class="card-heading">
+        <div>
+          <span class="anomaly-badge">Above your baseline</span>
+          <h2>{{ insight.merchantName }}</h2>
+          <time>{{ insight.occurredAt | date:'mediumDate' }}</time>
+        </div>
+        <strong>{{ insight.amount | currency:insight.currency }}</strong>
+      </div>
+
+      <p class="explanation">{{ insight.explanation }}</p>
+      <dl>
+        <div><dt>Your typical amount</dt><dd>{{ insight.typicalAmount | currency:insight.currency }}</dd></div>
+        <div><dt>Detection threshold</dt><dd>{{ insight.thresholdAmount | currency:insight.currency }}</dd></div>
+        <div><dt>Compared with typical</dt><dd>{{ insight.multipleOfTypical }}×</dd></div>
+        <div><dt>Earlier evidence</dt><dd>{{ insight.baselineCount }} payments</dd></div>
+      </dl>
+
+      <div class="confidence"><span [style.width.%]="insight.confidence * 100"></span></div>
+      <small>{{ confidence(insight.confidence) }}</small>
+
+      <footer>
+        <a class="text-link" [routerLink]="['/transactions']">Review transaction</a>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="insight.saving"
+          (click)="updateStatus(insight, status === 'active' ? 'dismissed' : 'active')">
+          {{ insight.saving ? 'Saving…' : (status === 'active' ? 'Hide insight' : 'Restore insight') }}
+        </button>
+      </footer>
+    </article>
+  </section>
+
+  <div *ngIf="!loading && !insights.length" class="card empty-state">
+    <strong>{{ status === 'active' ? 'No unusual amounts found' : 'No hidden insights' }}</strong>
+    <p *ngIf="status === 'active'">A merchant needs at least five earlier comparable debits before a recent amount can be evaluated.</p>
+    <p *ngIf="status === 'dismissed'">Insights you hide will appear here and can be restored.</p>
+  </div>
+</section>
