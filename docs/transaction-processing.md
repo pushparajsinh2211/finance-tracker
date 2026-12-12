@@ -51,6 +51,8 @@ Users can create deterministic rules for merchant, narration, UPI handle, exact 
 
 Each rule-applied category stores the rule identifier and a human-readable explanation. Applying a rule to existing rows creates transaction audit records and never overwrites a category whose source is `user`. Disabling a rule stops future application; deleting it keeps existing categories and their stored explanation.
 
+For uncategorized imports that still need review, category suggestions compare a normalized merchant with the owner's earlier manually confirmed categories. A suggestion requires at least two earlier confirmations and at least 75% agreement. The UI shows the evidence and confidence, and never changes a transaction until the user accepts. Acceptance is audited, records `category_source = 'suggestion'`, and completes review; dismissal is reversible. Suggestions never use another user's history and do not call an external AI service.
+
 ## Idempotency
 
 The database enforces uniqueness for provider/external references and raw checksums within a connection. Every webhook delivery and scheduled poll must supply or derive an idempotency key. Retrying a failed import resumes from its recorded cursor; it does not create a parallel ledger.

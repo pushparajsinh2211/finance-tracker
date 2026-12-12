@@ -38,7 +38,10 @@ Use only masked account/card identifiers. PDF passwords are processed in memory 
 * **Private cleanup:** Auth deletion and receipt cleanup use a server-only Supabase service-role key. See [Privacy and account lifecycle](docs/privacy-account-lifecycle.md).
 
 ### Phase 4: Polish & Notifications
-* **Postgres Live Triggers:** Database autonomously fires notifications into the UI whenever a Budget is exceeded or a new member joins your Ledger framework.\n* **Recurring-payment insights:** Explainable, owner-scoped subscription patterns derived from posted imports, with transparent estimates and reversible dismissal.\n* **Unusual-amount insights:** Deterministic recent-debit comparisons against the user's own merchant history, with minimum evidence, visible thresholds, and no fraud or advice claim.
+* **Postgres Live Triggers:** Database autonomously fires notifications into the UI whenever a Budget is exceeded or a new member joins your Ledger framework.
+* **Recurring-payment insights:** Explainable, owner-scoped subscription patterns derived from posted imports, with transparent estimates and reversible dismissal.
+* **Unusual-amount insights:** Deterministic recent-debit comparisons against the user's own merchant history, with minimum evidence, visible thresholds, and no fraud or advice claim.
+* **Category suggestions:** Explainable, owner-scoped recommendations learned from manually confirmed merchant categories; nothing changes without explicit acceptance.
 * **PWA Capable:** Complete Web-App Manifest mapping enabling direct standard mobile Home-Screen installation bypassing App Store fees natively!
 
 ## 💻 Tech Stack

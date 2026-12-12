@@ -1,0 +1,65 @@
+<section class="insights-page container">
+  <nav class="insight-kind-tabs" aria-label="Insight type">
+    <a routerLink="/insights">Recurring payments</a>
+    <a routerLink="/insights/anomalies">Unusual amounts</a>
+    <a routerLink="/insights/categories" class="active">Category suggestions</a>
+  </nav>
+
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">You stay in control</p>
+      <h1>Category suggestions</h1>
+      <p>Review categories inferred from your own earlier, manually confirmed merchant history.</p>
+    </div>
+    <div class="status-tabs" aria-label="Suggestion status">
+      <button type="button" [class.active]="status === 'active'" (click)="selectStatus('active')">Active</button>
+      <button type="button" [class.active]="status === 'dismissed'" (click)="selectStatus('dismissed')">Hidden</button>
+    </div>
+  </header>
+
+  <p class="disclaimer">{{ disclaimer || 'Nothing is changed until you accept a suggestion.' }}</p>
+  <p *ngIf="error" class="alert-error" role="alert">{{ error }}</p>
+  <p *ngIf="success" class="alert-success" role="status">{{ success }}</p>
+  <p *ngIf="loading" class="card empty-state">Comparing uncategorized transactions with your confirmed history…</p>
+
+  <section *ngIf="!loading && suggestions.length" class="insight-grid" aria-live="polite">
+    <article *ngFor="let suggestion of suggestions" class="card insight-card">
+      <div class="card-heading">
+        <div>
+          <span class="suggestion-badge">Suggested category</span>
+          <h2>{{ suggestion.merchantName }}</h2>
+          <time>{{ suggestion.occurredAt | date:'mediumDate' }}</time>
+        </div>
+        <strong>{{ suggestion.amount | currency:suggestion.currency }}</strong>
+      </div>
+
+      <div class="category-chip">
+        <span [style.background]="suggestion.categoryColor || '#4f46e5'"></span>
+        {{ suggestion.categoryName }}
+      </div>
+      <p class="explanation">{{ suggestion.explanation }}</p>
+      <div class="confidence"><span [style.width.%]="suggestion.confidence * 100"></span></div>
+      <small>{{ confidence(suggestion.confidence) }} · {{ suggestion.evidenceCount }} supporting confirmations</small>
+
+      <footer>
+        <a class="text-link" routerLink="/transactions">Review transaction</a>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary" [disabled]="suggestion.saving"
+            (click)="updateStatus(suggestion, status === 'active' ? 'dismissed' : 'active')">
+            {{ status === 'active' ? 'Not now' : 'Restore' }}
+          </button>
+          <button *ngIf="status === 'active'" type="button" class="btn btn-primary"
+            [disabled]="suggestion.saving" (click)="accept(suggestion)">
+            {{ suggestion.saving ? 'Saving…' : 'Accept category' }}
+          </button>
+        </div>
+      </footer>
+    </article>
+  </section>
+
+  <div *ngIf="!loading && !suggestions.length" class="card empty-state">
+    <strong>{{ status === 'active' ? 'No category suggestions yet' : 'No hidden suggestions' }}</strong>
+    <p *ngIf="status === 'active'">A merchant needs at least two earlier confirmed categories with a 75% agreement before a suggestion appears.</p>
+    <p *ngIf="status === 'dismissed'">Suggestions you hide will appear here and can be restored.</p>
+  </div>
+</section>
