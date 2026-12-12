@@ -71,7 +71,7 @@ Exit: supported card statements reconcile by cycle and double-counting tests pas
 ## Phase 4 — intelligence and hardening
 
 - Add explainable categorization suggestions with user-controlled learning.
-- Add anomaly and subscription insights without making financial-advice claims.
+- Add anomaly insights without making financial-advice claims.\n- Implemented: deterministic recurring-payment/subscription observations with transparent cadence, amount-variation evidence, cost estimates, and user-controlled dismissal.
 - Complete threat modelling, penetration testing, privacy review, backup/restore tests and disaster recovery.
 - Add SLOs, operational dashboards and provider failover procedures.
 
