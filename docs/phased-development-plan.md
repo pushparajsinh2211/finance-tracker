@@ -70,7 +70,7 @@ Exit: supported card statements reconcile by cycle and double-counting tests pas
 
 ## Phase 4 — intelligence and hardening
 
-- Add explainable categorization suggestions with user-controlled learning.
+- Implemented: explainable category suggestions learned only from the owner's manually confirmed merchant history, with minimum evidence, visible confidence, explicit acceptance, reversible dismissal and an audit trail.
 - Implemented: deterministic unusual-amount insights using an owned merchant history baseline, minimum evidence, transparent thresholds, and reversible dismissal.\n- Implemented: deterministic recurring-payment/subscription observations with transparent cadence, amount-variation evidence, cost estimates, and user-controlled dismissal.
 - Complete threat modelling, penetration testing, privacy review, backup/restore tests and disaster recovery.
 - Add SLOs, operational dashboards and provider failover procedures.

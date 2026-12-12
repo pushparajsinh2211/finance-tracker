@@ -991,3 +991,64 @@ test('insight status tabs ignore a slower superseded response', async ({ page })
   await expect(page.getByText('Late Active Result')).not.toBeVisible();
   await expect(page.getByRole('button', { name: 'Restore insight' })).toBeVisible();
 });
+
+test('category suggestions explain evidence and require explicit acceptance', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }]
+  });
+  let active = true;
+  await authenticate(page);
+  await mockApi(page, state);
+
+  await page.route(`${API_BASE}/financehub/insights/categories**`, async route => {
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname;
+
+    if (method === 'GET' && path === '/api/financehub/insights/categories') {
+      await json(route, 200, {
+        items: active ? [{
+          transactionId: 'category-transaction',
+          merchantName: 'Fresh Mart',
+          occurredAt: '2026-12-10T04:30:00Z',
+          amount: 1250,
+          currency: 'INR',
+          categoryId: 'category-groceries',
+          categoryName: 'Groceries',
+          categoryColor: '#22c55e',
+          evidenceCount: 3,
+          totalEvidenceCount: 3,
+          confidence: 1,
+          status: 'active',
+          explanation: '3 of 3 earlier confirmed Fresh Mart transactions used Groceries.'
+        }] : [],
+        generatedAt: '2026-12-12T00:00:00Z',
+        method: 'confirmed_merchant_category_history_v1',
+        disclaimer: 'Suggestions use only categories you previously confirmed. Nothing is changed until you accept.'
+      });
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/financehub/insights/categories/accept') {
+      active = false;
+      await json(route, 200, {
+        transactionId: 'category-transaction',
+        categoryId: 'category-groceries',
+        categoryName: 'Groceries',
+        categorySource: 'suggestion',
+        needsReview: false
+      });
+      return;
+    }
+
+    await json(route, 404, { message: 'Unhandled category suggestion request' });
+  });
+
+  await page.goto('/insights/categories');
+  await expect(page.getByRole('heading', { name: 'Category suggestions' })).toBeVisible();
+  await expect(page.getByText('3 of 3 earlier confirmed Fresh Mart transactions used Groceries.')).toBeVisible();
+  await expect(page.getByText('Nothing is changed until you accept.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Accept category' }).click();
+  await expect(page.getByText('Fresh Mart was categorized as Groceries.')).toBeVisible();
+  await expect(page.getByText('No category suggestions yet')).toBeVisible();
+});
