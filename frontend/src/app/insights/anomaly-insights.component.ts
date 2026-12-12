@@ -21,6 +21,7 @@ export class AnomalyInsightsComponent implements OnInit {
   error = '';
   success = '';
   disclaimer = '';
+  private loadRequestId = 0;
 
   constructor(private readonly insightService: AnomalyInsightService) {}
 
@@ -29,15 +30,19 @@ export class AnomalyInsightsComponent implements OnInit {
   }
 
   load(): void {
+    const requestedStatus = this.status;
+    const requestId = ++this.loadRequestId;
     this.loading = true;
     this.error = '';
-    this.insightService.list(this.status).subscribe({
+    this.insightService.list(requestedStatus).subscribe({
       next: result => {
+        if (requestId !== this.loadRequestId || requestedStatus !== this.status) return;
         this.insights = result.items;
         this.disclaimer = result.disclaimer;
         this.loading = false;
       },
       error: error => {
+        if (requestId !== this.loadRequestId || requestedStatus !== this.status) return;
         this.error = error.error?.message ?? 'Unusual-amount insights could not be loaded.';
         this.loading = false;
       }
