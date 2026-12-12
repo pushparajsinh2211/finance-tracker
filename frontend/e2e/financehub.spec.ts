@@ -806,3 +806,60 @@ test('transaction lifecycle converts an imported purchase into a linked EMI plan
   await lifecycleDialog.getByRole('button',{name:'Save lifecycle'}).click();
   await expect(page.getByText('EMI plan created and linked to the imported purchase.')).toBeVisible();
 });
+
+
+test('recurring insights explain evidence and support reversible dismissal', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }]
+  });
+  let active = true;
+  await authenticate(page);
+  await mockApi(page, state);
+
+  await page.route(`${API_BASE}/financehub/insights/recurring**`, async route => {
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname;
+
+    if (method === 'GET' && path === '/api/financehub/insights/recurring') {
+      await json(route, 200, {
+        items: active ? [{
+          merchantKey: 'stream box',
+          merchantName: 'Stream Box',
+          cadence: 'monthly',
+          occurrenceCount: 3,
+          averageAmount: 1000,
+          monthlyEquivalent: 1000,
+          annualEstimate: 12000,
+          firstSeen: '2026-10-07',
+          lastSeen: '2026-12-06',
+          nextExpected: '2027-01-05',
+          confidence: 0.96,
+          status: 'active',
+          explanation: '3 similar debits, usually 30 days apart; amount variation is 1%.'
+        }] : [],
+        generatedAt: '2026-12-12T00:00:00Z',
+        method: 'deterministic_recurring_pattern_v1',
+        disclaimer: 'These are explainable pattern observations, not financial advice or confirmed subscriptions.'
+      });
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/financehub/insights/recurring/status') {
+      active = false;
+      await json(route, 200, { merchantKey: 'stream box', status: 'dismissed' });
+      return;
+    }
+
+    await json(route, 404, { message: 'Unhandled recurring insight request' });
+  });
+
+  await page.goto('/insights');
+  await expect(page.getByRole('heading', { name: 'Recurring payments' })).toBeVisible();
+  await expect(page.getByText('Stream Box')).toBeVisible();
+  await expect(page.getByText('3 similar debits, usually 30 days apart; amount variation is 1%.')).toBeVisible();
+  await expect(page.getByText('₹12,000.00')).toBeVisible();
+  await page.getByRole('button', { name: 'Hide insight' }).click();
+  await expect(page.getByText('Stream Box was hidden from active insights.')).toBeVisible();
+  await expect(page.getByText('No recurring patterns found yet')).toBeVisible();
+});
