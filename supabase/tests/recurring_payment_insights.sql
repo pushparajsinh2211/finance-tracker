@@ -91,9 +91,12 @@ SELECT cmp_ok(
  'stable pattern has high confidence'
 );
 
-SELECT like(
- public.list_financehub_recurring_insights('active')->'items'->0->>'explanation',
- '%3 similar debits%',
+SELECT is(
+ position(
+  '3 similar debits' IN
+  public.list_financehub_recurring_insights('active')->'items'->0->>'explanation'
+ ) > 0,
+ true,
  'evidence is explained'
 );
 
