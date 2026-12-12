@@ -923,3 +923,71 @@ test('anomaly insights explain a merchant baseline and support dismissal', async
   await expect(page.getByText('Everyday Market was hidden from active insights.')).toBeVisible();
   await expect(page.getByText('No unusual amounts found')).toBeVisible();
 });
+
+
+test('insight status tabs ignore a slower superseded response', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }]
+  });
+  await authenticate(page);
+  await mockApi(page, state);
+
+  await page.route(`${API_BASE}/financehub/insights/anomalies**`, async route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== 'GET') {
+      await json(route, 404, {});
+      return;
+    }
+
+    const status = url.searchParams.get('status');
+    if (status === 'active') {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      await json(route, 200, {
+        items: [{
+          transactionId: 'active-late',
+          merchantKey: 'late active',
+          merchantName: 'Late Active Result',
+          occurredAt: '2026-12-07T04:30:00Z',
+          amount: 3000,
+          currency: 'INR',
+          baselineCount: 5,
+          typicalAmount: 1000,
+          thresholdAmount: 2000,
+          multipleOfTypical: 3,
+          confidence: 0.8,
+          status: 'active',
+          explanation: 'Late active result.'
+        }],
+        disclaimer: 'Observation only.'
+      });
+      return;
+    }
+
+    await json(route, 200, {
+      items: [{
+        transactionId: 'hidden-fast',
+        merchantKey: 'hidden fast',
+        merchantName: 'Hidden Fast Result',
+        occurredAt: '2026-12-06T04:30:00Z',
+        amount: 2500,
+        currency: 'INR',
+        baselineCount: 5,
+        typicalAmount: 900,
+        thresholdAmount: 1800,
+        multipleOfTypical: 2.78,
+        confidence: 0.78,
+        status: 'dismissed',
+        explanation: 'Hidden result.'
+      }],
+      disclaimer: 'Observation only.'
+    });
+  });
+
+  await page.goto('/insights/anomalies');
+  await page.getByRole('button', { name: 'Hidden' }).click();
+  await expect(page.getByText('Hidden Fast Result')).toBeVisible();
+  await page.waitForTimeout(350);
+  await expect(page.getByText('Hidden Fast Result')).toBeVisible();
+  await expect(page.getByText('Late Active Result')).not.toBeVisible();
+  await expect(page.getByRole('button', { name: 'Restore insight' })).toBeVisible();
+});
