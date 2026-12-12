@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(12);
+SELECT plan(14);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -66,10 +66,50 @@ SELECT lives_ok(
  'three stable monthly debits import'
 );
 
+SELECT lives_ok(
+ format(
+  $sql$SELECT public.import_financehub_statement(
+   'bank', 'csv', 'Irregular bank', 'xxxx7100', repeat('5', 64), %L::jsonb
+  )$sql$,
+  jsonb_build_array(
+   jsonb_build_object(
+    'occurredAt', (current_date - 65)::timestamptz,
+    'amount', 500, 'direction', 'debit',
+    'narration', 'Ad hoc shop', 'transactionType', 'purchase',
+    'needsReview', false, 'occurrenceIndex', 1
+   ),
+   jsonb_build_object(
+    'occurredAt', (current_date - 64)::timestamptz,
+    'amount', 500, 'direction', 'debit',
+    'narration', 'Ad hoc shop', 'transactionType', 'purchase',
+    'needsReview', false, 'occurrenceIndex', 1
+   ),
+   jsonb_build_object(
+    'occurredAt', (current_date - 5)::timestamptz,
+    'amount', 500, 'direction', 'debit',
+    'narration', 'Ad hoc shop', 'transactionType', 'purchase',
+    'needsReview', false, 'occurrenceIndex', 1
+   )
+  )::text
+ ),
+ 'irregular same-merchant debits import'
+);
+
 SELECT is(
  jsonb_array_length(public.list_financehub_recurring_insights('active')->'items'),
  1,
  'one recurring pattern is detected'
+);
+
+SELECT is(
+ jsonb_array_length(
+  jsonb_path_query_array(
+   public.list_financehub_recurring_insights('all')->'items',
+   '$[*] ? (@.merchantKey == "ad hoc shop")'
+  )
+ ),
+ 0,
+ 'unstable intervals are not presented as recurring'
 );
 
 SELECT is(
