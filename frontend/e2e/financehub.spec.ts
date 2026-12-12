@@ -863,3 +863,63 @@ test('recurring insights explain evidence and support reversible dismissal', asy
   await expect(page.getByText('Stream Box was hidden from active insights.')).toBeVisible();
   await expect(page.getByText('No recurring patterns found yet')).toBeVisible();
 });
+
+
+test('anomaly insights explain a merchant baseline and support dismissal', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }]
+  });
+  let active = true;
+  await authenticate(page);
+  await mockApi(page, state);
+
+  await page.route(`${API_BASE}/financehub/insights/anomalies**`, async route => {
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname;
+
+    if (method === 'GET' && path === '/api/financehub/insights/anomalies') {
+      await json(route, 200, {
+        items: active ? [{
+          transactionId: 'anomaly-transaction',
+          merchantKey: 'everyday market',
+          merchantName: 'Everyday Market',
+          occurredAt: '2026-12-07T04:30:00Z',
+          amount: 3000,
+          currency: 'INR',
+          baselineCount: 5,
+          typicalAmount: 1000,
+          thresholdAmount: 2000,
+          multipleOfTypical: 3,
+          confidence: 0.8,
+          status: 'active',
+          explanation: '3000.00 is 3.0x the typical 1000.00 across 5 earlier similar debits.'
+        }] : [],
+        generatedAt: '2026-12-12T00:00:00Z',
+        method: 'deterministic_merchant_amount_baseline_v1',
+        disclaimer: 'Unusual means different from your earlier similar debits. It does not imply fraud or provide financial advice.'
+      });
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/financehub/insights/anomalies/status') {
+      active = false;
+      await json(route, 200, {
+        transactionId: 'anomaly-transaction',
+        status: 'dismissed'
+      });
+      return;
+    }
+
+    await json(route, 404, { message: 'Unhandled anomaly insight request' });
+  });
+
+  await page.goto('/insights/anomalies');
+  await expect(page.getByRole('heading', { name: 'Unusual transaction amounts' })).toBeVisible();
+  await expect(page.getByText('Everyday Market')).toBeVisible();
+  await expect(page.getByText('3000.00 is 3.0x the typical 1000.00 across 5 earlier similar debits.')).toBeVisible();
+  await expect(page.getByText('It does not imply fraud or provide financial advice.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide insight' }).click();
+  await expect(page.getByText('Everyday Market was hidden from active insights.')).toBeVisible();
+  await expect(page.getByText('No unusual amounts found')).toBeVisible();
+});
