@@ -34,6 +34,10 @@ export interface FinanceHubTransaction {
   needsReview: boolean;
   excludedFromSpending?: boolean;
   importRunId?: string;
+  linkedTransactionId?: string;
+  emiId?: string;
+  emiMonthlyAmount?: number;
+  emiTenureMonths?: number;
   draftCategoryId?: string;
   draftNeedsReview?: boolean;
   saving?: boolean;
@@ -85,6 +89,29 @@ export interface BulkReviewResult {
   requestedCount: number;
   updatedCount: number;
   remainingReviewCount: number;
+}
+
+export interface LifecycleCandidate {
+  id: string;
+  occurredAt: string;
+  description: string;
+  amount: number;
+  currency: string;
+  accountName: string;
+  transactionType: string;
+}
+
+export interface LifecycleCandidatePage {
+  items: LifecycleCandidate[];
+}
+
+export interface LifecycleRequest {
+  action: 'mark_posted' | 'mark_reversed' | 'link_refund' | 'convert_emi';
+  linkedTransactionId?: string;
+  lenderName?: string;
+  monthlyEmi?: number;
+  tenureMonths?: number;
+  startDate?: string;
 }
 
 export interface TransactionFilters {
@@ -140,6 +167,22 @@ export class FinanceHubTransactionService {
     return this.http.post<BulkReviewResult>(
       this.apiUrl + '/transactions/bulk-review',
       { transactionIds, action, categoryId: categoryId || null }
+    );
+  }
+
+  getLifecycleCandidates(id: string): Observable<LifecycleCandidatePage> {
+    return this.http.get<LifecycleCandidatePage>(
+      this.apiUrl + '/transactions/' + id + '/lifecycle-candidates'
+    );
+  }
+
+  updateLifecycle(
+    id: string,
+    request: LifecycleRequest
+  ): Observable<{ id: string; action: string; status: string; linkedTransactionId?: string; emiId?: string }> {
+    return this.http.post<{ id: string; action: string; status: string; linkedTransactionId?: string; emiId?: string }>(
+      this.apiUrl + '/transactions/' + id + '/lifecycle',
+      request
     );
   }
 

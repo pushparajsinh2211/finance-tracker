@@ -39,6 +39,12 @@ After each canonical transaction insert, FinanceHub looks for an opposite-direct
 
 Only the owner can confirm or reject a suggestion. Confirmation links both transactions, clears their review flags, excludes both sides from the unified spending ledger, and rejects overlapping suggestions. Confirmed ordinary transfers are also classified as `transfer`; card payments retain their original source type. Every decision and transaction change is audited. Rejection leaves reporting unchanged.
 
+## Transaction lifecycle and EMI conversion
+
+Owned pending transactions can be promoted to posted without replacing their canonical identity. Posted or pending rows can be marked reversed, optionally with an opposite-direction counterpart. Refund linking requires a posted debit and an owned opposite-direction row in the same currency; the credit becomes a refund and both rows retain their import lineage.
+
+A posted purchase debit can create one EMI plan. The plan reuses the existing `emis` model and stores a unique source-transaction reference, keeping the original purchase as the principal event instead of duplicating it. Lifecycle actions write immutable transaction-audit events and never mutate raw imports.
+
 ## Categorization rules
 
 Users can create deterministic rules for merchant, narration, UPI handle, exact amount or owned account. A preview shows matching existing rows and explicitly identifies manual category choices that will be preserved. Enabled rules are evaluated in priority and creation order before each new canonical transaction is inserted.

@@ -133,7 +133,7 @@
             <td class="select-column"><input type="checkbox" [attr.aria-label]="'Select ' + (transaction.merchantName || transaction.narration)" [checked]="isSelected(transaction.id)" (change)="toggleSelected(transaction.id, $any($event.target).checked)"></td>
             <td class="nowrap">{{ transaction.occurredAt | date:'mediumDate':'+0530' }}</td>
             <td><strong>{{ transaction.accountName }}</strong><small>{{ sourceLabel(transaction.sourceType) }} · {{ transaction.maskedIdentifier || 'masked' }}</small></td>
-            <td><strong>{{ transaction.merchantName || transaction.narration }}</strong><small>{{ transaction.paymentRail || transaction.transactionType }}<span *ngIf="transaction.externalReference"> · {{ transaction.externalReference }}</span></small><span *ngIf="transaction.transactionType === 'transfer'" class="classification-badge">Transfer</span><span *ngIf="transaction.excludedFromSpending" class="classification-badge excluded">Excluded from spending</span></td>
+            <td><strong>{{ transaction.merchantName || transaction.narration }}</strong><small>{{ transaction.paymentRail || transaction.transactionType }} · {{ transaction.status }}<span *ngIf="transaction.externalReference"> · {{ transaction.externalReference }}</span></small><span *ngIf="transaction.transactionType === 'transfer'" class="classification-badge">Transfer</span><span *ngIf="transaction.transactionType === 'refund'" class="classification-badge refund">Refund linked</span><span *ngIf="transaction.emiId" class="classification-badge emi">EMI {{ transaction.emiMonthlyAmount | currency:'INR' }} × {{ transaction.emiTenureMonths }}</span><span *ngIf="transaction.excludedFromSpending" class="classification-badge excluded">Excluded from spending</span></td>
             <td class="amount" [class.credit]="transaction.direction === 'credit'">{{ transaction.direction === 'debit' ? '−' : '+' }}{{ transaction.amount | currency:transaction.currency:'symbol':'1.2-2' }}</td>
             <td>
               <div class="review-controls">
@@ -149,6 +149,7 @@
                 </app-category-select>
                 <label class="check"><input type="checkbox" [(ngModel)]="transaction.draftNeedsReview" [name]="'review-' + transaction.id"> Needs review</label>
                 <button class="btn btn-secondary" type="button" [disabled]="transaction.saving" (click)="saveReview(transaction)">{{ transaction.saving ? 'Saving…' : 'Save' }}</button>
+                <button class="text-button lifecycle-button" type="button" (click)="openLifecycle(transaction)">Lifecycle</button>
               </div>
             </td>
           </tr>
@@ -172,3 +173,30 @@
     <p *ngIf="!importsLoading && !imports.length" class="empty-state">No statement imports yet.</p>
   </section>
 </section>
+
+
+<div class="modal-overlay" *ngIf="lifecycleTransaction as transaction" (click)="closeLifecycle()">
+  <section class="lifecycle-modal card" role="dialog" aria-modal="true" aria-labelledby="lifecycle-title" (click)="$event.stopPropagation()">
+    <header><div><p class="eyebrow">Canonical transaction</p><h2 id="lifecycle-title">Manage lifecycle</h2><small>{{ transaction.merchantName || transaction.narration }} · {{ transaction.amount | currency:transaction.currency }}</small></div><button type="button" class="close-lifecycle" aria-label="Close lifecycle dialog" (click)="closeLifecycle()">×</button></header>
+    <label>Action<select class="form-control" [(ngModel)]="lifecycleAction">
+      <option *ngIf="transaction.status === 'pending'" value="mark_posted">Mark pending transaction posted</option>
+      <option *ngIf="transaction.status !== 'reversed'" value="mark_reversed">Mark reversed</option>
+      <option *ngIf="transaction.direction === 'debit' && transaction.status === 'posted'" value="link_refund">Link refund or reversal credit</option>
+      <option *ngIf="transaction.direction === 'debit' && transaction.status === 'posted' && transaction.transactionType === 'purchase' && !transaction.emiId" value="convert_emi">Convert purchase to EMI plan</option>
+    </select></label>
+    <label *ngIf="lifecycleAction === 'link_refund' || lifecycleAction === 'mark_reversed'">Linked credit (optional for reversal)
+      <select class="form-control" [(ngModel)]="lifecycleLinkedId">
+        <option value="">No linked transaction</option>
+        <option *ngFor="let candidate of lifecycleCandidates" [value]="candidate.id">{{ candidate.occurredAt | date:'mediumDate' }} · {{ candidate.accountName }} · {{ candidate.description }} · {{ candidate.amount | currency:candidate.currency }}</option>
+      </select>
+    </label>
+    <div *ngIf="lifecycleAction === 'convert_emi'" class="emi-grid">
+      <label>Lender<input class="form-control" [(ngModel)]="lifecycleLender" maxlength="80"></label>
+      <label>Monthly EMI<input class="form-control" type="number" min="0.01" [(ngModel)]="lifecycleMonthlyEmi"></label>
+      <label>Tenure months<input class="form-control" type="number" min="2" max="120" [(ngModel)]="lifecycleTenureMonths"></label>
+      <label>Start date<app-date-picker inputId="lifecycle-emi-start" [(ngModel)]="lifecycleStartDate" placeholder="Select start date" dialogLabel="Choose EMI start date"></app-date-picker></label>
+    </div>
+    <p class="lifecycle-note">All lifecycle changes are owner-scoped and permanently audited. Linking a refund changes its reporting type but keeps its imported source lineage.</p>
+    <footer><button class="btn btn-secondary" type="button" (click)="closeLifecycle()">Cancel</button><button class="btn btn-primary" type="button" [disabled]="lifecycleLoading" (click)="saveLifecycle()">{{ lifecycleLoading ? 'Saving…' : 'Save lifecycle' }}</button></footer>
+  </section>
+</div>
