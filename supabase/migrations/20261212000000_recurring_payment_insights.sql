@@ -71,7 +71,7 @@ BEGIN
           AND transaction_row.direction = 'debit'
           AND transaction_row.transaction_type IN ('purchase', 'fee')
           AND NOT transaction_row.excluded_from_spending
-          AND transaction_row.occurred_at >= now() - interval '400 days'
+          AND transaction_row.occurred_at >= now() - interval '800 days'
     ),
     eligible AS (
         SELECT
@@ -127,6 +127,7 @@ BEGIN
         WHERE average_gap IS NOT NULL
           AND average_amount > 0
           AND amount_deviation / average_amount <= 0.15
+          AND gap_deviation / average_gap <= 0.20
     ),
     visible AS (
         SELECT
