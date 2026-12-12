@@ -60,7 +60,11 @@ public sealed class FinanceHubCategorySuggestionsController : ControllerBase
         CancellationToken cancellationToken) =>
         SendRpcAsync(
             "accept_financehub_category_suggestion",
-            new { p_transaction_id = request.TransactionId },
+            new
+            {
+                p_transaction_id = request.TransactionId,
+                p_expected_category_id = request.CategoryId
+            },
             cancellationToken,
             StatusCodes.Status422UnprocessableEntity);
 
@@ -125,4 +129,5 @@ public sealed class CategorySuggestionStatusRequest
 public sealed class CategorySuggestionAcceptRequest
 {
     public Guid TransactionId { get; set; }
+    public Guid CategoryId { get; set; }
 }

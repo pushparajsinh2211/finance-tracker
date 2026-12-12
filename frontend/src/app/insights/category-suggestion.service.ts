@@ -45,7 +45,7 @@ export class CategorySuggestionService {
     return this.http.post(this.apiUrl + '/status', { transactionId, status });
   }
 
-  accept(transactionId: string): Observable<unknown> {
-    return this.http.post(this.apiUrl + '/accept', { transactionId });
+  accept(transactionId: string, categoryId: string): Observable<unknown> {
+    return this.http.post(this.apiUrl + '/accept', { transactionId, categoryId });
   }
 }

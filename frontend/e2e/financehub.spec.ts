@@ -997,6 +997,7 @@ test('category suggestions explain evidence and require explicit acceptance', as
     members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }]
   });
   let active = true;
+  let acceptedCategoryId = '';
   await authenticate(page);
   await mockApi(page, state);
 
@@ -1030,6 +1031,7 @@ test('category suggestions explain evidence and require explicit acceptance', as
     }
 
     if (method === 'POST' && path === '/api/financehub/insights/categories/accept') {
+      acceptedCategoryId = (request.postDataJSON() as { categoryId: string }).categoryId;
       active = false;
       await json(route, 200, {
         transactionId: 'category-transaction',
@@ -1051,4 +1053,5 @@ test('category suggestions explain evidence and require explicit acceptance', as
   await page.getByRole('button', { name: 'Accept category' }).click();
   await expect(page.getByText('Fresh Mart was categorized as Groceries.')).toBeVisible();
   await expect(page.getByText('No category suggestions yet')).toBeVisible();
+  expect(acceptedCategoryId).toBe('category-groceries');
 });
