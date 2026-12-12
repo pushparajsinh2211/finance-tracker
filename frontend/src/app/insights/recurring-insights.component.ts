@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
+import { RouterModule } from '@angular/router';
 import {
   RecurringInsight,
   RecurringInsightService,
@@ -9,7 +10,7 @@ import {
 @Component({
   selector: 'app-recurring-insights',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterModule],
   templateUrl: './recurring-insights.component.html',
   styleUrls: ['./recurring-insights.component.css']
 })
