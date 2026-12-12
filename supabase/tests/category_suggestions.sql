@@ -3,7 +3,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(13);
+SELECT plan(15);
 
 INSERT INTO auth.users (id, email) VALUES
  ('1a000000-0000-0000-0000-000000000001', 'suggestion-owner@example.test'),
@@ -27,6 +27,9 @@ INSERT INTO public.categories (id, family_id, name, color)
 VALUES (
  '4a000000-0000-0000-0000-000000000001',
  '2a000000-0000-0000-0000-000000000001', 'Groceries', '#22c55e'
+), (
+ '4a000000-0000-0000-0000-000000000002',
+ '2a000000-0000-0000-0000-000000000001', 'Dining', '#f97316'
 );
 
 INSERT INTO public.financial_accounts (
@@ -116,9 +119,26 @@ SELECT lives_ok(
  )$test$, 'owner can restore a suggestion'
 );
 
+SELECT throws_ok(
+ $test$SELECT public.accept_financehub_category_suggestion(
+  '6a000000-0000-0000-0000-000000000003',
+  '4a000000-0000-0000-0000-000000000002'
+ )$test$,
+ '22023',
+ 'The category suggestion changed. Refresh and review it again.',
+ 'a stale or mismatched displayed category is rejected'
+);
+
+SELECT is(
+ (SELECT category_id FROM public.financehub_transactions
+  WHERE id = '6a000000-0000-0000-0000-000000000003'),
+ NULL::uuid, 'rejected stale acceptance does not mutate the transaction'
+);
+
 SELECT lives_ok(
  $test$SELECT public.accept_financehub_category_suggestion(
-  '6a000000-0000-0000-0000-000000000003'
+  '6a000000-0000-0000-0000-000000000003',
+  '4a000000-0000-0000-0000-000000000001'
  )$test$, 'owner can accept a supported suggestion'
 );
 

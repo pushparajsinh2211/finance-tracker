@@ -57,7 +57,7 @@ export class CategorySuggestionsComponent implements OnInit {
     suggestion.saving = true;
     this.error = '';
     this.success = '';
-    this.suggestionService.accept(suggestion.transactionId).subscribe({
+    this.suggestionService.accept(suggestion.transactionId, suggestion.categoryId).subscribe({
       next: () => {
         suggestion.saving = false;
         this.success = suggestion.merchantName + ' was categorized as ' + suggestion.categoryName + '.';
@@ -65,7 +65,7 @@ export class CategorySuggestionsComponent implements OnInit {
       },
       error: error => {
         suggestion.saving = false;
-        this.error = error.error?.message ?? 'The suggestion could not be accepted.';
+        this.error = error.error?.message ?? 'The suggestion changed or could not be accepted. Refresh and review it again.';
       }
     });
   }
