@@ -151,12 +151,28 @@ def validate_built_frontend() -> list[str]:
     return findings
 
 
+def validate_deployment_workflow() -> list[str]:
+    workflow_path = ROOT / ".github" / "workflows" / "deploy-supabase-production.yml"
+    workflow = workflow_path.read_text(encoding="utf-8")
+    findings: list[str] = []
+    if "supabase db push --remote" in workflow:
+        findings.append(
+            "deploy-supabase-production.yml: pinned CLI requires the supported --linked flag"
+        )
+    if workflow.count("supabase db push --linked") != 2:
+        findings.append(
+            "deploy-supabase-production.yml: dry-run and apply must both target the linked project"
+        )
+    return findings
+
+
 def main() -> int:
     files = text_files()
     findings = scan_secrets(files)
     findings.extend(validate_source_guards(files))
     findings.extend(validate_frontend_headers())
     findings.extend(validate_built_frontend())
+    findings.extend(validate_deployment_workflow())
     if findings:
         print("Security baseline failed:", file=sys.stderr)
         for finding in findings:
