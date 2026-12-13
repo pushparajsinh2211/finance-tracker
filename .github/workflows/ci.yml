@@ -10,6 +10,17 @@ permissions:
   contents: read
 
 jobs:
+  security-baseline:
+    name: Security baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scan tracked source and validate browser headers
+        run: python scripts/security_baseline.py
+
   backend:
     runs-on: ubuntu-latest
     defaults:

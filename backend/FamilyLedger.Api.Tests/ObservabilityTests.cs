@@ -75,6 +75,33 @@ public sealed class ObservabilityTests
     }
 
     [Fact]
+    public async Task SecurityHeadersMiddlewareAddsPrivacySafeApiHeaders()
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        var middleware = new SecurityHeadersMiddleware(async httpContext =>
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status200OK;
+            await httpContext.Response.WriteAsync("ok");
+        });
+
+        await middleware.InvokeAsync(context);
+        await context.Response.StartAsync();
+
+        Assert.Equal("no-store", context.Response.Headers["Cache-Control"].ToString());
+        Assert.Equal("no-cache", context.Response.Headers["Pragma"].ToString());
+        Assert.Equal(
+            SecurityHeadersMiddleware.ContentSecurityPolicy,
+            context.Response.Headers["Content-Security-Policy"].ToString());
+        Assert.Equal("nosniff", context.Response.Headers["X-Content-Type-Options"].ToString());
+        Assert.Equal("DENY", context.Response.Headers["X-Frame-Options"].ToString());
+        Assert.Equal("no-referrer", context.Response.Headers["Referrer-Policy"].ToString());
+        Assert.DoesNotContain(
+            "unsafe-inline",
+            context.Response.Headers["Content-Security-Policy"].ToString());
+    }
+
+    [Fact]
     public async Task ReadinessFailsClosedWhenSupabaseConfigurationIsMissing()
     {
         var handler = new TrackingHandler();
