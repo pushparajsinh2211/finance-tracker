@@ -323,6 +323,34 @@ test('authenticated user can save a recurring cash expense and sign out', async 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('token'))).toBeNull();
 });
 
+test('dashboard month filter is fully clickable and uses the themed month picker', async ({ page }) => {
+  const state = initialState({
+    members: [{ id: 'member-1', displayName: 'E2E User', role: 'Head' }]
+  });
+  await authenticate(page);
+  await mockApi(page, state);
+
+  await page.goto('/dashboard');
+  const monthFilter = page.locator('#expense-month');
+  await expect(monthFilter).toBeVisible();
+
+  // The icon is inside the same full-size button and must open the picker too.
+  await monthFilter.locator('.trigger-icon').click();
+  const picker = page.getByRole('dialog', { name: 'Filter expenses by month' });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('.month-grid')).toBeVisible();
+
+  const selectedYear = await picker.locator('.month-header strong').textContent();
+  await picker.getByRole('button', { name: `January ${selectedYear}` }).click();
+  await expect(monthFilter).toContainText(`January ${selectedYear}`);
+  await expect(picker).toBeHidden();
+
+  await monthFilter.click();
+  await picker.getByRole('button', { name: 'All time' }).click();
+  await expect(monthFilter).toContainText('All time');
+  await expect(page.getByText(/Review All time manual and imported spending/i)).toBeVisible();
+});
+
 
 test('read notifications use the full notification panel width', async ({ page }) => {
   const message = 'Siddharthsinh Parmar joined Test Family!';
