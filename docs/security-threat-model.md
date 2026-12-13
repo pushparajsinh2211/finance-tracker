@@ -50,7 +50,7 @@ The baseline must:
 | Unsafe automation | Stale suggestion applies a category not reviewed | Explicit acceptance, expected-category binding, evidence thresholds and audit | Preserve manual override precedence |
 | Log injection/data leakage | Narration or exception secrets enter logs | Correlation-ID validation, structured logging and sanitized exception responses | Add centralized log-field allowlist before provider pilot |
 | Destructive account action | Accidental or hostile deletion | Exact confirmation phrase, family-head preflight, server-only deletion authority | Test backup/restore and deletion runbooks |
-| Supply-chain compromise | Vulnerable or replaced package/action | Lockfiles, pinned Playwright version, isolated CI builds | Add dependency review and scheduled vulnerability triage |
+| Supply-chain compromise | Vulnerable or replaced package/action | Lockfiles, pinned Playwright/CLI versions, commit-pinned third-party setup action and isolated CI builds | Add dependency review and scheduled vulnerability triage |
 
 ## Privacy review
 
