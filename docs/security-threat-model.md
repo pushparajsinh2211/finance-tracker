@@ -42,7 +42,7 @@ The baseline must:
 | Broken object authorization | Changing a transaction ID to access another user | JWT authentication, owner-scoped RPCs, RLS, tenant-isolation pgTAP tests | Repeat authorization review for every new RPC |
 | Token theft or replay | Stolen browser JWT used against the API | HTTPS, exact issuer/audience/lifetime validation, zero clock skew, no token logging | Evaluate shorter sessions and device revocation before provider pilot |
 | Cross-origin abuse | Untrusted site calls authenticated API endpoints | Explicit production/local CORS allowlist; no credentialed wildcard CORS | Keep Render `Cors__AllowedOrigins` synchronized with approved deployments |
-| Browser injection | Compromised script exfiltrates finance data | CSP without `unsafe-eval`, framing denial, restricted connect origins, Angular escaping | Remove `unsafe-inline` styles when UI styling permits nonce/hash enforcement |
+| Browser injection | Compromised script exfiltrates finance data | CSP without inline/eval scripts, CSP-compatible stylesheet loading, framing denial, restricted connect origins and Angular escaping | Remove `unsafe-inline` styles when UI styling permits nonce/hash enforcement |
 | Sensitive response caching | Shared browser/proxy stores API data | API `Cache-Control: no-store` and `Pragma: no-cache` | Verify CDN configuration during hosting changes |
 | Secret disclosure | Service-role key committed or bundled | CI JWT decoding and credential-pattern scan; backend-only configuration | Add managed secret rotation exercise |
 | Malicious statement | Oversized, malformed or adversarial PDF | Size/type validation, isolated parser/OCR process dependencies, sanitized errors | Fuzz parsers and set container CPU/memory limits |

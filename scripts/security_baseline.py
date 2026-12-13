@@ -118,6 +118,36 @@ def validate_frontend_headers() -> list[str]:
             findings.append(f"frontend/vercel.json: CSP missing {directive}")
     if "'unsafe-eval'" in csp:
         findings.append("frontend/vercel.json: CSP must not allow unsafe-eval")
+    script_directive = next(
+        (part.strip() for part in csp.split(";") if part.strip().startswith("script-src")),
+        "",
+    )
+    if "'unsafe-inline'" in script_directive:
+        findings.append("frontend/vercel.json: script-src must not allow unsafe-inline")
+
+    angular_path = ROOT / "frontend" / "angular.json"
+    angular = json.loads(angular_path.read_text(encoding="utf-8"))
+    production = angular["projects"]["frontend"]["architect"]["build"]["configurations"][
+        "production"
+    ]
+    styles = production.get("optimization", {}).get("styles", {})
+    if styles.get("inlineCritical") is not False:
+        findings.append(
+            "frontend/angular.json: production inlineCritical must be false for CSP compatibility"
+        )
+    return findings
+
+
+def validate_built_frontend() -> list[str]:
+    index_path = ROOT / "frontend" / "dist" / "frontend" / "browser" / "index.html"
+    if not index_path.exists():
+        return []
+    html = index_path.read_text(encoding="utf-8")
+    findings: list[str] = []
+    if re.search(r"\son[a-z]+\s*=", html, flags=re.IGNORECASE):
+        findings.append("production index.html: inline event handler violates script CSP")
+    if re.search(r"<style(?:\s|>)", html, flags=re.IGNORECASE):
+        findings.append("production index.html: unapproved inline style block")
     return findings
 
 
@@ -126,6 +156,7 @@ def main() -> int:
     findings = scan_secrets(files)
     findings.extend(validate_source_guards(files))
     findings.extend(validate_frontend_headers())
+    findings.extend(validate_built_frontend())
     if findings:
         print("Security baseline failed:", file=sys.stderr)
         for finding in findings:
