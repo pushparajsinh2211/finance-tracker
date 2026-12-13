@@ -79,6 +79,8 @@ Use separate development, staging and production Supabase projects. Apply migrat
 - User-accessible export and deletion workflows with legally required retention exceptions.
 - Threat modelling and penetration testing before any production financial-data connection.
 
+The current provider-independent threat model, privacy review and residual-risk register are maintained in [Security threat model and privacy baseline](security-threat-model.md). CI rejects unrestricted CORS, known private-key/token patterns and Supabase service-role JWTs in tracked source.
+
 ## Repository mapping
 
 - frontend: Angular PWA and the source catalogue screen.

@@ -10,6 +10,17 @@ permissions:
   contents: read
 
 jobs:
+  security-baseline:
+    name: Security baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scan tracked source and validate browser headers
+        run: python scripts/security_baseline.py
+
   backend:
     runs-on: ubuntu-latest
     defaults:
@@ -44,6 +55,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Verify production output is CSP compatible
+        run: python ../scripts/security_baseline.py
       - run: npm test -- --watch=false --browsers=ChromeHeadless
 
   e2e:
@@ -83,9 +96,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
         with:
-          version: latest
+          version: 2.90.0
       - name: Start disposable Supabase stack and apply migrations
         run: supabase start
       - name: Rebuild database from the complete migration chain

@@ -122,6 +122,8 @@ The API exposes privacy-safe liveness and readiness endpoints, structured JSON r
 
 A privacy-safe [production smoke workflow](docs/production-verification.md) automatically verifies the deployed frontend, API liveness, and Supabase Auth readiness after successful `master` CI.
 
+The [security threat model](docs/security-threat-model.md) documents trust boundaries, privacy controls and residual risks. CI scans tracked source for critical credential patterns and validates the browser security-header baseline.
+
 ## 🚢 Production Database Deployment
 
 Hosted Supabase migrations are deployed through the guarded **Deploy Supabase production** GitHub Actions workflow.
