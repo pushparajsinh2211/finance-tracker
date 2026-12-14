@@ -569,6 +569,24 @@ test('statement import supports bulk review and shows completion progress', asyn
   expect(transactionRequests[0]).toContain(`importRunId=${importId}`);
   expect(transactionRequests[0]).toContain('needsReview=true');
 
+  const filterPanel = page.locator('form.filters');
+  await page.locator('#transaction-from-date').click();
+  const dateDialog = page.getByRole('dialog', { name: 'Choose transaction start date' });
+  await expect(dateDialog).toBeVisible();
+  const calendarLayout = await filterPanel.evaluate((panel, dialog) => {
+    const panelRect = panel.getBoundingClientRect();
+    const dialogRect = (dialog as HTMLElement).getBoundingClientRect();
+    return {
+      overflow: getComputedStyle(panel).overflow,
+      panelBottom: panelRect.bottom,
+      dialogBottom: dialogRect.bottom
+    };
+  }, await dateDialog.elementHandle());
+  expect(calendarLayout.overflow).toBe('visible');
+  expect(calendarLayout.dialogBottom).toBeGreaterThan(calendarLayout.panelBottom);
+  await page.locator('#transaction-from-date').press('Escape');
+  await expect(dateDialog).toBeHidden();
+
   const importedRow = page.locator('tr').filter({ hasText: 'Synthetic grocery' });
   await importedRow.locator('input[type="checkbox"]').first().check();
   await page.getByLabel('Bulk transaction review').locator('select').selectOption('mark_reviewed');
