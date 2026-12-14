@@ -6,6 +6,14 @@
     overflow: hidden;
 }
 
+.filters-bar {
+    overflow: visible;
+}
+
+.filters-bar app-month-picker {
+    width: min(100%, 220px);
+}
+
 .progress-fill {
     height: 100%;
     border-radius: 9999px;

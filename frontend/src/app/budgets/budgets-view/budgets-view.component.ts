@@ -9,11 +9,12 @@ import { RouterModule } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { firstValueFrom } from 'rxjs';
 import { TopNavComponent } from '../../ui/top-nav/top-nav.component';
+import { MonthPickerComponent } from '../../ui/month-picker/month-picker.component';
 
 @Component({
   selector: 'app-budgets-view',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TopNavComponent, CategorySelectComponent],
+  imports: [CommonModule, FormsModule, RouterModule, TopNavComponent, CategorySelectComponent, MonthPickerComponent],
   templateUrl: './budgets-view.component.html',
   styleUrls: ['./budgets-view.component.css']
 })

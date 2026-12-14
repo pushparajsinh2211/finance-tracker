@@ -9,9 +9,13 @@
 
         <div class="filters-bar card">
             <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="font-size: 0.8rem;">Select Target Month</label>
-                <input type="month" class="form-control date-control" style="max-width: 200px;" [(ngModel)]="selectedMonth"
-                    (change)="onMonthChange()">
+                <label class="form-label" for="budget-month" style="font-size: 0.8rem;">Select Target Month</label>
+                <app-month-picker
+                    inputId="budget-month"
+                    [(ngModel)]="selectedMonth"
+                    dialogLabel="Select budget month"
+                    (ngModelChange)="onMonthChange()">
+                </app-month-picker>
             </div>
         </div>
 

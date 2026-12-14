@@ -10,11 +10,12 @@ import {
 import { CategoryService } from '../categories/category.service';
 import { ExpenseFormComponent } from '../expenses/expense-form/expense-form.component';
 import { CategorySelectComponent } from '../ui/category-select/category-select.component';
+import { MonthPickerComponent } from '../ui/month-picker/month-picker.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, ExpenseFormComponent, CategorySelectComponent],
+  imports: [CommonModule, FormsModule, ExpenseFormComponent, CategorySelectComponent, MonthPickerComponent],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css']
 })
