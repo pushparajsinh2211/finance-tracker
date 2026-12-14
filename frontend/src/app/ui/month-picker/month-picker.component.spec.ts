@@ -28,6 +28,8 @@ describe('MonthPickerComponent', () => {
     fixture = TestBed.createComponent(TestHostComponent);
     host = fixture.componentInstance;
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
   });
 
   it('uses one button for the full visible month control', () => {
@@ -77,7 +79,9 @@ describe('MonthPickerComponent', () => {
     fixture.debugElement.query(By.css('#test-month')).triggerEventHandler('click');
     fixture.detectChanges();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.debugElement.query(By.css('#test-month')).nativeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
     fixture.detectChanges();
 
     expect(host.month).toBe('2026-03');
